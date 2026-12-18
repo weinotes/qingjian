@@ -7,6 +7,7 @@ import { and, category, eq, media, member, post, renderMarkdown } from "@qingjia
 import { PortalFooter, PortalHeader, formatDate } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -31,10 +32,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const row = await getPost(slug);
-  if (!row) return { title: "未找到内容 · 青简 Qingjian" };
+  const [row, site] = await Promise.all([getPost(slug), getSiteConfig()]);
+  if (!row) return { title: `未找到内容 · ${site.name}` };
   return {
-    title: `${row.post.seoTitle ?? row.post.title} · 青简 Qingjian`,
+    title: `${row.post.seoTitle ?? row.post.title} · ${site.name}`,
     description:
       row.post.visibility === "member_only"
         ? "会员专属内容，仅对有效会员开放。"

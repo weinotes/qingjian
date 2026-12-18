@@ -6,6 +6,7 @@ import { and, asc, category, desc, eq, post } from "@qingjian/core";
 
 import { PortalFooter, PortalHeader, formatDate } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -23,10 +24,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const cat = await getCategory(slug);
-  if (!cat) return { title: "未找到栏目 · 青简 Qingjian" };
+  const [cat, site] = await Promise.all([getCategory(slug), getSiteConfig()]);
+  if (!cat) return { title: `未找到栏目 · ${site.name}` };
   return {
-    title: `${cat.name} · 青简 Qingjian`,
+    title: `${cat.name} · ${site.name}`,
     description: cat.description ?? undefined,
   };
 }

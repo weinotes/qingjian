@@ -26,11 +26,28 @@ const siteSettingsSchema = z.object({
   orgEmail: z.union([z.literal(""), z.string().trim().email("联系邮箱格式不正确")]),
   orgPhone: optionalText(60, "联系电话过长"),
   orgIcp: optionalText(80, "ICP 备案号过长"),
+  seoTitle: z.string().trim().min(1, "请填写 SEO 标题").max(100, "SEO 标题过长"),
+  seoDescription: optionalText(300, "SEO 描述过长"),
+  seoKeywords: optionalText(400, "SEO 关键词过长"),
+  bankAccountName: optionalText(120, "收款户名过长"),
+  bankName: optionalText(120, "开户行名称过长"),
+  bankAccountNo: optionalText(80, "银行账号过长"),
 });
 
 function field(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
+}
+
+function parseKeywords(value: string): string[] {
+  return [
+    ...new Set(
+      value
+        .split(/[,，\n]/)
+        .map((item) => item.trim())
+        .filter(Boolean),
+    ),
+  ];
 }
 
 export async function saveSiteSettings(
@@ -49,10 +66,23 @@ export async function saveSiteSettings(
     orgEmail: field(formData, "orgEmail"),
     orgPhone: field(formData, "orgPhone"),
     orgIcp: field(formData, "orgIcp"),
+    seoTitle: field(formData, "seoTitle"),
+    seoDescription: field(formData, "seoDescription"),
+    seoKeywords: field(formData, "seoKeywords"),
+    bankAccountName: field(formData, "bankAccountName"),
+    bankName: field(formData, "bankName"),
+    bankAccountNo: field(formData, "bankAccountNo"),
   });
 
   if (!parsed.success) {
     return { error: parsed.error.issues[0]?.message ?? "表单填写有误，请检查后重试。", saved: false };
+  }
+  const keywords = parseKeywords(parsed.data.seoKeywords);
+  if (keywords.length > 20 || keywords.some((keyword) => keyword.length > 40)) {
+    return {
+      error: "SEO 关键词最多填写 20 个，每个关键词不超过 40 个字符。",
+      saved: false,
+    };
   }
 
   const profile = {
@@ -66,22 +96,58 @@ export async function saveSiteSettings(
     phone: parsed.data.orgPhone,
     icp: parsed.data.orgIcp,
   };
+  const seo = {
+    title: parsed.data.seoTitle,
+    description: parsed.data.seoDescription,
+    keywords,
+  };
+  const bankTransfer = {
+    accountName: parsed.data.bankAccountName,
+    bankName: parsed.data.bankName,
+    accountNo: parsed.data.bankAccountNo,
+  };
 
   const now = new Date();
-  await getDb()
-    .insert(setting)
-    .values({ key: "org.profile", value: profile, updatedBy: session.user.id, updatedAt: now })
-    .onConflictDoUpdate({
-      target: setting.key,
-      set: { value: profile, updatedBy: session.user.id, updatedAt: now },
-    });
+  const db = getDb();
+  await db.transaction(async (tx) => {
+    await tx
+      .insert(setting)
+      .values({ key: "org.profile", value: profile, updatedBy: session.user.id, updatedAt: now })
+      .onConflictDoUpdate({
+        target: setting.key,
+        set: { value: profile, updatedBy: session.user.id, updatedAt: now },
+      });
+    await tx
+      .insert(setting)
+      .values({ key: "site.seo", value: seo, updatedBy: session.user.id, updatedAt: now })
+      .onConflictDoUpdate({
+        target: setting.key,
+        set: { value: seo, updatedBy: session.user.id, updatedAt: now },
+      });
+    await tx
+      .insert(setting)
+      .values({
+        key: "payment.bank_transfer",
+        value: bankTransfer,
+        updatedBy: session.user.id,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: setting.key,
+        set: { value: bankTransfer, updatedBy: session.user.id, updatedAt: now },
+      });
+  });
 
   await writeAudit({
     actorId: session.user.id,
     action: "settings.update_org_profile",
     targetType: "setting",
     targetId: "org.profile",
-    diff: { orgType: profile.type },
+    diff: {
+      orgType: profile.type,
+      seoTitle: seo.title,
+      bankTransferConfigured: Boolean(bankTransfer.accountName || bankTransfer.accountNo),
+    },
   });
 
   revalidatePath("/", "layout");

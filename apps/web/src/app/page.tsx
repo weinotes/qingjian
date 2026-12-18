@@ -24,15 +24,16 @@ import {
 } from "@/components/portal/home-sections";
 import { getDb } from "@/lib/db";
 import { isSetupInitialized } from "@/lib/setup-service";
-import { getSiteConfig } from "@/lib/site";
+import { getSeoSettings, getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const site = await getSiteConfig();
+  const seo = await getSeoSettings();
   return {
-    title: `${site.name} — ${site.slogan}`,
-    description: site.description,
+    title: seo.title,
+    description: seo.description,
+    keywords: seo.keywords,
   };
 }
 

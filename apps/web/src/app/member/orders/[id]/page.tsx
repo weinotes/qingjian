@@ -7,6 +7,7 @@ import { and, desc, eq, feeOrder, memberType, payment } from "@qingjian/core";
 import { submitBankTransferAction } from "@/lib/member/order-actions";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { getBankTransferSettings } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -53,9 +54,9 @@ export default async function MemberOrderDetailPage({
     .orderBy(desc(payment.createdAt));
   const transfer = payments.find((p) => p.channel === "bank_transfer" && p.status === "created");
 
-  const accountName = process.env.BANK_TRANSFER_ACCOUNT_NAME ?? "请联系学会秘书处获取";
-  const bankName = process.env.BANK_TRANSFER_BANK_NAME ?? "";
-  const accountNo = process.env.BANK_TRANSFER_ACCOUNT_NO ?? "";
+  const bankTransfer = await getBankTransferSettings();
+  const accountName = bankTransfer.accountName || "请联系学会秘书处获取";
+  const { bankName, accountNo } = bankTransfer;
 
   return (
     <div className="max-w-2xl">

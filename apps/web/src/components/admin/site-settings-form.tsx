@@ -5,7 +5,12 @@ import { useActionState, useState } from "react";
 import type { OrgType } from "@qingjian/core";
 
 import { saveSiteSettings, type SiteSettingsState } from "@/lib/admin/site-actions";
-import type { OrgPresetOption, SiteConfig } from "@/lib/site";
+import type {
+  BankTransferSettings,
+  OrgPresetOption,
+  SeoDefaults,
+  SiteConfig,
+} from "@/lib/site";
 
 const inputClass =
   "mt-1.5 h-11 w-full rounded-xl border border-ink/15 bg-white px-3.5 text-sm outline-none transition focus:border-bamboo focus:ring-2 focus:ring-bamboo/20";
@@ -17,10 +22,16 @@ const initialState: SiteSettingsState = { error: null, saved: false };
 
 export function SiteSettingsForm({
   site,
+  seo,
+  bankTransfer,
   presets,
+  smtpConfigured,
 }: {
   site: SiteConfig;
+  seo: SeoDefaults;
+  bankTransfer: BankTransferSettings;
   presets: OrgPresetOption[];
+  smtpConfigured: boolean;
 }) {
   const [state, formAction, pending] = useActionState(saveSiteSettings, initialState);
   const [type, setType] = useState<OrgType>(site.type);
@@ -201,6 +212,129 @@ export function SiteSettingsForm({
             />
           </div>
         </div>
+      </section>
+
+      <section className="rounded-2xl border border-ink/10 bg-white/60 p-5 sm:p-6">
+        <h2 className="font-serif-cn text-lg font-bold">SEO 默认项</h2>
+        <p className="mt-1 text-sm text-ink/60">
+          用于首页、浏览器标签页、搜索引擎摘要与 RSS 的默认信息；单篇文章和单页仍可单独覆盖。
+        </p>
+        <div className="mt-4 grid gap-4">
+          <div>
+            <label className={labelClass} htmlFor="seoTitle">
+              默认标题
+            </label>
+            <input
+              id="seoTitle"
+              name="seoTitle"
+              required
+              maxLength={100}
+              defaultValue={seo.title}
+              className={inputClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="seoDescription">
+              默认描述
+            </label>
+            <textarea
+              id="seoDescription"
+              name="seoDescription"
+              rows={3}
+              maxLength={300}
+              defaultValue={seo.description}
+              className={textareaClass}
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="seoKeywords">
+              关键词（用逗号分隔）
+            </label>
+            <input
+              id="seoKeywords"
+              name="seoKeywords"
+              maxLength={400}
+              defaultValue={seo.keywords.join(", ")}
+              className={inputClass}
+              placeholder="例如：学会, 协会, 学术会议, 会员管理"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-ink/10 bg-white/60 p-5 sm:p-6">
+        <h2 className="font-serif-cn text-lg font-bold">对公转账收款信息</h2>
+        <p className="mt-1 text-sm text-ink/60">
+          展示在会员会费订单的对公转账区域。留空时仍可在部署环境变量中配置。
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelClass} htmlFor="bankAccountName">
+              收款户名
+            </label>
+            <input
+              id="bankAccountName"
+              name="bankAccountName"
+              maxLength={120}
+              defaultValue={bankTransfer.accountName}
+              className={inputClass}
+              placeholder="例如：某某学会"
+            />
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="bankName">
+              开户行
+            </label>
+            <input
+              id="bankName"
+              name="bankName"
+              maxLength={120}
+              defaultValue={bankTransfer.bankName}
+              className={inputClass}
+              placeholder="例如：中国工商银行北京分行"
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className={labelClass} htmlFor="bankAccountNo">
+              银行账号
+            </label>
+            <input
+              id="bankAccountNo"
+              name="bankAccountNo"
+              maxLength={80}
+              defaultValue={bankTransfer.accountNo}
+              className={inputClass}
+              placeholder="请填写对公账号"
+            />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-ink/10 bg-white/60 p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif-cn text-lg font-bold">邮件通知</h2>
+            <p className="mt-1 text-sm text-ink/60">
+              SMTP 主机、账号与密码继续通过环境变量配置，避免敏感凭据写入数据库。
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-medium ${
+              smtpConfigured ? "bg-bamboo/15 text-bamboo" : "bg-ink/10 text-ink/55"
+            }`}
+          >
+            {smtpConfigured ? "SMTP 已配置" : "SMTP 未配置"}
+          </span>
+        </div>
+        {smtpConfigured ? (
+          <p className="mt-3 text-xs leading-relaxed text-ink/55">
+            当前邮件通知已启用。修改 SMTP 配置后需要重启 Web 与 Worker 服务。
+          </p>
+        ) : (
+          <p className="mt-3 text-xs leading-relaxed text-ink/55">
+            当前仅发送站内通知。请在部署环境设置 SMTP_HOST、SMTP_PORT、SMTP_USER、SMTP_PASSWORD 与 SMTP_FROM。
+          </p>
+        )}
       </section>
 
       {state.error ? (

@@ -2,7 +2,12 @@ import type { Metadata } from "next";
 
 import { SiteSettingsForm } from "@/components/admin/site-settings-form";
 import { requireAdmin } from "@/lib/session";
-import { getOrgPresetOptions, getSiteConfig } from "@/lib/site";
+import {
+  getBankTransferSettings,
+  getOrgPresetOptions,
+  getSeoSettings,
+  getSiteConfig,
+} from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +15,13 @@ export const metadata: Metadata = { title: "系统设置 · 青简管理后台" 
 
 export default async function AdminSettingsPage() {
   await requireAdmin("settings.manage");
-  const site = await getSiteConfig();
+  const [site, seo, bankTransfer] = await Promise.all([
+    getSiteConfig(),
+    getSeoSettings(),
+    getBankTransferSettings(),
+  ]);
   const presets = getOrgPresetOptions();
+  const smtpConfigured = Boolean(process.env.SMTP_HOST?.trim());
 
   return (
     <div>
@@ -24,7 +34,13 @@ export default async function AdminSettingsPage() {
         </div>
       </div>
       <div className="mt-6">
-        <SiteSettingsForm site={site} presets={presets} />
+        <SiteSettingsForm
+          site={site}
+          seo={seo}
+          bankTransfer={bankTransfer}
+          presets={presets}
+          smtpConfigured={smtpConfigured}
+        />
       </div>
     </div>
   );

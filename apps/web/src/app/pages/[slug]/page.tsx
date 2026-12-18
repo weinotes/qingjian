@@ -5,6 +5,7 @@ import { and, eq, page, renderMarkdown } from "@qingjian/core";
 
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -22,10 +23,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const row = await getPage(slug);
-  if (!row) return { title: "未找到页面 · 青简 Qingjian" };
+  const [row, site] = await Promise.all([getPage(slug), getSiteConfig()]);
+  if (!row) return { title: `未找到页面 · ${site.name}` };
   return {
-    title: `${row.seoTitle ?? row.title} · 青简 Qingjian`,
+    title: `${row.seoTitle ?? row.title} · ${site.name}`,
     description: row.seoDescription ?? undefined,
   };
 }

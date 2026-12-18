@@ -13,7 +13,7 @@ export const metadata: Metadata = { title: "操作日志 · 青简管理后台" 
 
 const actionLabels: Record<string, string> = {
   "system.setup": "完成系统初始化",
-  "settings.update_org_profile": "更新组织资料",
+  "settings.update_org_profile": "更新站点设置",
   "admin.create": "创建管理员",
   "admin.role.grant": "授予管理员角色",
   "admin.role.revoke": "移除管理员角色",

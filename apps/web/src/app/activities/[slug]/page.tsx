@@ -19,6 +19,7 @@ import { ActivityRegisterForm } from "@/components/activity/activity-register-fo
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
 import { getSessionUser } from "@/lib/session";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -64,10 +65,10 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const item = await getActivity(slug);
-  if (!item) return { title: "未找到活动 · 青简 Qingjian" };
+  const [item, site] = await Promise.all([getActivity(slug), getSiteConfig()]);
+  if (!item) return { title: `未找到活动 · ${site.name}` };
   return {
-    title: `${item.title} · 青简 Qingjian`,
+    title: `${item.title} · ${site.name}`,
     description: item.summary ?? undefined,
   };
 }

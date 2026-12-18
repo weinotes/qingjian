@@ -16,6 +16,18 @@ export interface SiteConfig extends OrgProfileDefaults {
   type: OrgType;
 }
 
+export interface SeoDefaults {
+  title: string;
+  description: string;
+  keywords: string[];
+}
+
+export interface BankTransferSettings {
+  accountName: string;
+  bankName: string;
+  accountNo: string;
+}
+
 export interface OrgPresetOption {
   type: OrgType;
   label: string;
@@ -69,6 +81,55 @@ export async function getSiteConfig(): Promise<SiteConfig> {
     return merged;
   } catch {
     return base;
+  }
+}
+
+function defaultSeo(site: SiteConfig): SeoDefaults {
+  return {
+    title: `${site.name} — ${site.slogan}`,
+    description: site.description,
+    keywords: ["学会", "协会", "研究会", "学术团体", "会员管理", "会费", "活动报名"],
+  };
+}
+
+export async function getSeoSettings(): Promise<SeoDefaults> {
+  const site = await getSiteConfig();
+  const fallback = defaultSeo(site);
+  try {
+    const rows = await getDb().select().from(setting).where(eq(setting.key, "site.seo"));
+    const stored = rows[0]?.value as Partial<SeoDefaults> | undefined;
+    if (!stored) return fallback;
+    return {
+      title: typeof stored.title === "string" ? stored.title : fallback.title,
+      description:
+        typeof stored.description === "string" ? stored.description : fallback.description,
+      keywords: Array.isArray(stored.keywords)
+        ? stored.keywords.filter((item): item is string => typeof item === "string")
+        : fallback.keywords,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+export async function getBankTransferSettings(): Promise<BankTransferSettings> {
+  const fallback: BankTransferSettings = {
+    accountName: envValue("BANK_TRANSFER_ACCOUNT_NAME") ?? "",
+    bankName: envValue("BANK_TRANSFER_BANK_NAME") ?? "",
+    accountNo: envValue("BANK_TRANSFER_ACCOUNT_NO") ?? "",
+  };
+  try {
+    const rows = await getDb().select().from(setting).where(eq(setting.key, "payment.bank_transfer"));
+    const stored = rows[0]?.value as Partial<BankTransferSettings> | undefined;
+    if (!stored) return fallback;
+    return {
+      accountName:
+        typeof stored.accountName === "string" ? stored.accountName : fallback.accountName,
+      bankName: typeof stored.bankName === "string" ? stored.bankName : fallback.bankName,
+      accountNo: typeof stored.accountNo === "string" ? stored.accountNo : fallback.accountNo,
+    };
+  } catch {
+    return fallback;
   }
 }
 

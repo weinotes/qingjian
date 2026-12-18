@@ -3,7 +3,7 @@ import Link from "next/link";
 import { getOrgPreset } from "@qingjian/core";
 import { BrandMark } from "@qingjian/ui";
 
-import { getSiteConfig } from "@/lib/site";
+import { getDirectorySettings, getSiteConfig } from "@/lib/site";
 
 export async function PortalHeader() {
   const site = await getSiteConfig();
@@ -29,6 +29,12 @@ export async function PortalHeader() {
           <Link className="transition-colors hover:text-ink" href="/posts">
             文章公告
           </Link>
+          <Link className="transition-colors hover:text-ink" href="/papers">
+            征文投稿
+          </Link>
+          <Link className="transition-colors hover:text-ink" href="/elections">
+            换届选举
+          </Link>
           <Link className="transition-colors hover:text-ink" href="/activities">
             {preset.terms.activityTitle}
           </Link>
@@ -48,7 +54,7 @@ export async function PortalHeader() {
 }
 
 export async function PortalFooter() {
-  const site = await getSiteConfig();
+  const [site, directory] = await Promise.all([getSiteConfig(), getDirectorySettings()]);
   return (
     <footer className="border-t border-ink/10 bg-white/40">
       <div className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-5 py-6 text-xs text-ink/55 sm:flex-row sm:items-center sm:justify-between sm:px-8">
@@ -57,6 +63,14 @@ export async function PortalFooter() {
           {site.icp ? ` · ${site.icp}` : ""}
         </span>
         <span>
+          {directory.enabled ? (
+            <>
+              <Link className="hover:text-ink" href="/members">
+                会员名录
+              </Link>{" "}
+              ·{" "}
+            </>
+          ) : null}
           技术支持：青简 Qingjian 开源 CMS ·{" "}
           <Link className="hover:text-ink" href="/login">
             管理后台

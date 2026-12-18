@@ -54,6 +54,14 @@ export interface PresetCategory {
   sortOrder: number;
 }
 
+export interface PresetMemberTypeSeed {
+  code: string;
+  name: string;
+  feeYuan: number;
+  durationMonths: number;
+  eligibilityNote: string;
+}
+
 export interface OrgPreset {
   type: OrgType;
   /** 安装向导与系统设置里显示的类型名称 */

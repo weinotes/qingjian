@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { eq, formatFenAsYuan, memberType } from "@qingjian/core";
+import { eq, formatFenAsYuan, getMembershipFormFields, memberType } from "@qingjian/core";
 
 import { MemberTypeForm } from "@/components/admin/member-type-form";
 import { getDb } from "@/lib/db";
@@ -33,6 +33,7 @@ export default async function EditMemberTypePage({ params }: { params: Promise<{
             isActive: existing.isActive,
             sortOrder: existing.sortOrder,
             eligibilityNote: existing.eligibilityNote ?? "",
+            fields: getMembershipFormFields(existing.formSchema),
           }}
         />
       </div>

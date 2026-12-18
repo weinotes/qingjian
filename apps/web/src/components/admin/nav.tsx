@@ -13,12 +13,21 @@ const items = [
   { href: "/admin/members/applications", label: "入会审核", capability: "members.review" },
   { href: "/admin/members", label: "会员档案", capability: "members.export" },
   { href: "/admin/member-types", label: "会员类型", capability: "members.edit" },
+  { href: "/admin/branches", label: "分支机构", capability: "members.edit" },
   { href: "/admin/orders", label: "会费订单", capability: "orders.view" },
+  { href: "/admin/reconcile", label: "支付对账", capability: "orders.view" },
+  { href: "/admin/donations", label: "捐赠登记", capability: "payments.confirm_offline" },
   { href: "/admin/activities", label: "活动管理", capability: "activities.manage" },
+  { href: "/admin/papers", label: "征文评审", capability: "content.manage" },
+  { href: "/admin/elections", label: "换届选举", capability: "members.review" },
   { href: "/admin/media", label: "媒体库", capability: "media.manage" },
+  { href: "/admin/notifications", label: "通知模板", capability: "notifications.send" },
   { href: "/admin/audit", label: "操作日志", capability: "audit.view" },
   { href: "/admin/admins", label: "管理员", capability: "admins.manage" },
   { href: "/admin/settings", label: "系统设置", capability: "settings.manage" },
+  { href: "/admin/backup", label: "数据备份", capability: "settings.manage" },
+  { href: "/admin/api", label: "开放 API", capability: "settings.manage" },
+  { href: "/admin/webhooks", label: "Webhook", capability: "settings.manage" },
 ] satisfies { href: string; label: string; capability?: Capability }[];
 
 export function AdminNav({ allowedCapabilities }: { allowedCapabilities: Capability[] }) {

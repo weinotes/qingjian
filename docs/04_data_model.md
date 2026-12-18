@@ -87,7 +87,7 @@ user (better-auth 管理)
 | 字段 | 类型 | 说明 |
 | --- | --- | --- |
 | id | text PK | |
-| user_id | text unique FK → user.id | 一个账号对应一份会员档案 |
+| user_id | text unique FK → user.id，可空 | 一个账号对应一份会员档案；批量导入的存量会员在注册账号前为空，可在会员档案页绑定 |
 | member_no | text unique | 会员编号，审核通过时分配 |
 | member_type_id | text FK → member_type.id | 当前会员类型 |
 | name | text | 姓名 |

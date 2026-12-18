@@ -5,7 +5,7 @@ import { auditLog } from "@qingjian/core";
 import { getDb } from "./db";
 
 export async function writeAudit(input: {
-  actorId: string;
+  actorId: string | null;
   action: string;
   targetType: string;
   targetId: string;

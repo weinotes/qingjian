@@ -3,8 +3,12 @@
 import Link from "next/link";
 import { useActionState } from "react";
 
+import type { FormField } from "@qingjian/core/domain";
+import { DEFAULT_MEMBERSHIP_APPLICATION_FIELDS } from "@qingjian/core/domain";
+
 import { initialActionState } from "@/lib/admin/action-state";
 import { saveMemberType } from "@/lib/member/actions";
+import { FormFieldsEditor } from "@/components/admin/form-fields-editor";
 
 const inputClass =
   "mt-1.5 h-11 w-full rounded-xl border border-ink/15 bg-white px-3.5 text-sm outline-none transition focus:border-bamboo focus:ring-2 focus:ring-bamboo/20";
@@ -22,6 +26,7 @@ export interface MemberTypeFormValues {
   isActive: boolean;
   sortOrder: number;
   eligibilityNote: string;
+  fields: FormField[];
 }
 
 export function MemberTypeForm({ memberType }: { memberType?: MemberTypeFormValues }) {
@@ -35,6 +40,7 @@ export function MemberTypeForm({ memberType }: { memberType?: MemberTypeFormValu
     isActive: true,
     sortOrder: 0,
     eligibilityNote: "",
+    fields: [...DEFAULT_MEMBERSHIP_APPLICATION_FIELDS],
   };
 
   return (
@@ -144,6 +150,13 @@ export function MemberTypeForm({ memberType }: { memberType?: MemberTypeFormValu
           开放申请
         </label>
       </div>
+
+      <FormFieldsEditor
+        title="入会申请表单字段"
+        description="访客提交入会申请时看到的字段。姓名必填且会写入会员档案；其余字段可增删改名，自定义字段会保留在申请材料中。"
+        initialFields={values.fields}
+        anchorKeys={["name"]}
+      />
 
       {state.error ? (
         <p className="rounded-xl bg-cinnabar/10 px-4 py-2.5 text-sm text-cinnabar" role="alert">

@@ -11,6 +11,9 @@ describe("RBAC", () => {
   it("keeps finance away from membership review and content", () => {
     expect(can(["finance"], "payments.confirm_offline")).toBe(true);
     expect(can(["finance"], "payments.refund")).toBe(true);
+    expect(can(["finance"], "invoices.manage")).toBe(true);
+    expect(can(["secretary"], "invoices.manage")).toBe(false);
+    expect(can(["secretary"], "payments.refund")).toBe(false);
     expect(can(["finance"], "members.review")).toBe(false);
     expect(can(["finance"], "content.manage")).toBe(false);
   });

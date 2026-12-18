@@ -43,6 +43,7 @@ export default async function EditActivityPage({ params }: { params: Promise<{ i
             registrationStartAt: toDateTimeLocalValue(existing.registrationStartAt),
             registrationEndAt: toDateTimeLocalValue(existing.registrationEndAt),
             capacity: existing.capacity ? String(existing.capacity) : "",
+            feeYuan: existing.feeAmount > 0 ? (existing.feeAmount / 100).toFixed(2) : "",
             waitlistEnabled: existing.waitlistEnabled,
             memberOnly: existing.memberOnly,
             status: existing.status,

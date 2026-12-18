@@ -2,6 +2,7 @@ import type {
   OrgProfileDefaults,
   OrgType,
   PresetCategory,
+  PresetMemberTypeSeed,
   PresetPageSeed,
 } from "./org";
 
@@ -15,11 +16,13 @@ export interface OrgSiteTemplate {
   seoKeywords: readonly string[];
   categories: readonly PresetCategory[];
   pages: readonly PresetPageSeed[];
+  memberTypes: readonly PresetMemberTypeSeed[];
 }
 
 export interface OrgSiteTemplateSeed {
   categories: PresetCategory[];
   pages: PresetPageSeed[];
+  memberTypes: PresetMemberTypeSeed[];
   seo: {
     title: string;
     description: string;
@@ -103,6 +106,29 @@ export const ORG_SITE_TEMPLATES: readonly OrgSiteTemplate[] = [
         ].join("\n\n"),
       },
     ],
+    memberTypes: [
+      {
+        code: "individual",
+        name: "个人会员",
+        feeYuan: 200,
+        durationMonths: 12,
+        eligibilityNote: "占位标准，额度与期限待研究会确认后启用。",
+      },
+      {
+        code: "collective",
+        name: "团体会员",
+        feeYuan: 1000,
+        durationMonths: 12,
+        eligibilityNote: "占位标准，额度、期限与代表人规则待研究会确认后启用。",
+      },
+      {
+        code: "honorary",
+        name: "荣誉会员",
+        feeYuan: 0,
+        durationMonths: 60,
+        eligibilityNote: "占位设置，是否免缴会费与任期长短待研究会确认后启用。",
+      },
+    ],
   },
 ];
 
@@ -135,6 +161,11 @@ export function buildOrgSiteTemplateSeed(
       slug: item.slug,
       title: hydrate(item.title, resolvedName),
       content: hydrate(item.content, resolvedName),
+    })),
+    memberTypes: template.memberTypes.map((item) => ({
+      ...item,
+      name: hydrate(item.name, resolvedName),
+      eligibilityNote: hydrate(item.eligibilityNote, resolvedName),
     })),
     seo: {
       title: resolvedName,

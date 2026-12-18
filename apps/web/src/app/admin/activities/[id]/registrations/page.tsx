@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import QRCode from "qrcode";
 
 import {
   asc,
@@ -12,7 +13,11 @@ import {
   user,
 } from "@qingjian/core";
 
-import { registerActivityOnBehalfAction } from "@/lib/admin/activity-registration-actions";
+import { checkinUrl } from "@/lib/activity/checkin";
+import {
+  checkInRegistrationAction,
+  registerActivityOnBehalfAction,
+} from "@/lib/admin/activity-registration-actions";
 import { cancelRegistrationAction } from "@/lib/admin/activity-actions";
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -37,6 +42,7 @@ const proxyErrorMessages: Record<string, string> = {
   full: "活动名额已满，且未开启候补。",
   invalid_form: "报名表单填写不完整，请检查必填项与格式。",
   failed: "代报名失败，请稍后重试。",
+  checkin_state: "只有已确认报名的记录才能签到。",
 };
 
 export default async function ActivityRegistrationsPage({
@@ -68,6 +74,13 @@ export default async function ActivityRegistrationsPage({
     ["confirmed", "attended"].includes(r.registration.status),
   ).length;
   const registrationFields = getActivityRegistrationFields(act.formSchema);
+  const selfCheckinLink = checkinUrl(act.id, process.env.PUBLIC_BASE_URL);
+  const checkinQrSvg = await QRCode.toString(selfCheckinLink, {
+    type: "svg",
+    margin: 1,
+    width: 200,
+    errorCorrectionLevel: "M",
+  });
 
   return (
     <div>
@@ -97,11 +110,43 @@ export default async function ActivityRegistrationsPage({
           代报名成功，已发送站内通知。
         </p>
       ) : null}
+      {ok === "checked_in" ? (
+        <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo">
+          已签到。
+        </p>
+      ) : null}
+      {ok === "checkin_undo" ? (
+        <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo">
+          已撤销签到，恢复为已确认。
+        </p>
+      ) : null}
       {error ? (
         <p className="mt-4 rounded-xl bg-cinnabar/10 px-4 py-2.5 text-sm text-cinnabar" role="alert">
           {proxyErrorMessages[error] ?? "操作失败，请稍后重试。"}
         </p>
       ) : null}
+
+      <details className="mt-5 rounded-2xl border border-ink/10 bg-white/60 p-4 sm:p-5">
+        <summary className="cursor-pointer text-sm font-medium text-ink/80">现场签到二维码</summary>
+        <div className="mt-4 flex flex-col gap-4 sm:flex-row sm:items-center">
+          <div
+            className="w-[200px] shrink-0 rounded-2xl border border-ink/10 bg-white p-2"
+            dangerouslySetInnerHTML={{ __html: checkinQrSvg }}
+            aria-label="现场签到二维码"
+          />
+          <div className="text-xs leading-relaxed text-ink/65">
+            <p>
+              参会者用手机扫描上方二维码（或打开下方链接）并登录报名账号后，即可自助完成签到；只有「已确认」报名的账号才能签到成功，候补与未报名账号会被拒绝。
+            </p>
+            <p className="mt-2 break-all rounded-lg bg-paper/70 px-2.5 py-1.5 font-mono text-[11px] text-ink/70">
+              {selfCheckinLink}
+            </p>
+            <p className="mt-2 text-ink/50">
+              链接会根据当前站点地址生成；如 PUBLIC_BASE_URL 未配置，请将链接中的地址替换为正式域名后再投屏。
+            </p>
+          </div>
+        </div>
+      </details>
 
       <details className="mt-5 rounded-2xl border border-ink/10 bg-white/60 p-4 sm:p-5">
         <summary className="cursor-pointer text-sm font-medium text-ink/80">后台代报名</summary>
@@ -219,20 +264,51 @@ export default async function ActivityRegistrationsPage({
                   </p>
                   <p className="mt-0.5 text-xs text-ink/45">
                     报名于 {registration.createdAt.toLocaleString("zh-CN")}
+                    {registration.checkedInAt
+                      ? ` · 签到于 ${registration.checkedInAt.toLocaleString("zh-CN")}`
+                      : ""}
                   </p>
                 </div>
-                {registration.status === "confirmed" || registration.status === "waitlisted" ? (
-                  <form action={cancelRegistrationAction} className="shrink-0">
-                    <input type="hidden" name="registrationId" value={registration.id} />
-                    <input type="hidden" name="activityId" value={act.id} />
-                    <button
-                      type="submit"
-                      className="rounded-full border border-cinnabar/30 px-3 py-1.5 text-xs font-medium text-cinnabar hover:bg-cinnabar/10"
-                    >
-                      取消报名
-                    </button>
-                  </form>
-                ) : null}
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  {registration.status === "confirmed" ? (
+                    <form action={checkInRegistrationAction}>
+                      <input type="hidden" name="registrationId" value={registration.id} />
+                      <input type="hidden" name="activityId" value={act.id} />
+                      <input type="hidden" name="mode" value="in" />
+                      <button
+                        type="submit"
+                        className="rounded-full border border-bamboo/40 px-3 py-1.5 text-xs font-medium text-bamboo hover:bg-bamboo/10"
+                      >
+                        签到
+                      </button>
+                    </form>
+                  ) : null}
+                  {registration.status === "attended" ? (
+                    <form action={checkInRegistrationAction}>
+                      <input type="hidden" name="registrationId" value={registration.id} />
+                      <input type="hidden" name="activityId" value={act.id} />
+                      <input type="hidden" name="mode" value="undo" />
+                      <button
+                        type="submit"
+                        className="rounded-full border border-ink/15 px-3 py-1.5 text-xs font-medium text-ink/70 hover:bg-ink/5"
+                      >
+                        撤销签到
+                      </button>
+                    </form>
+                  ) : null}
+                  {registration.status === "confirmed" || registration.status === "waitlisted" ? (
+                    <form action={cancelRegistrationAction}>
+                      <input type="hidden" name="registrationId" value={registration.id} />
+                      <input type="hidden" name="activityId" value={act.id} />
+                      <button
+                        type="submit"
+                        className="rounded-full border border-cinnabar/30 px-3 py-1.5 text-xs font-medium text-cinnabar hover:bg-cinnabar/10"
+                      >
+                        取消报名
+                      </button>
+                    </form>
+                  ) : null}
+                </div>
               </li>
             );
           })}

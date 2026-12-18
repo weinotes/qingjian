@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
-import { asc, eq, formatFenAsYuan, member, memberType } from "@qingjian/core";
+import { asc, eq, formatFenAsYuan, getMembershipFormFields, member, memberType } from "@qingjian/core";
 
 import { ApplyForm } from "@/components/member/apply-form";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/session";
+import { getOrgTerm } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ export default async function ApplyPage() {
     .from(memberType)
     .where(eq(memberType.isActive, true))
     .orderBy(asc(memberType.sortOrder), asc(memberType.name));
+  const orgTerm = await getOrgTerm();
 
   return (
     <div className="max-w-2xl">
@@ -32,7 +34,7 @@ export default async function ApplyPage() {
       <p className="mt-1.5 text-sm text-ink/60">请如实填写以下信息，提交后由秘书处审核。</p>
       <div className="mt-6 rounded-2xl border border-ink/10 bg-white/60 p-6">
         {types.length === 0 ? (
-          <p className="text-sm text-ink/65">暂未开放会员类型，请联系学会秘书处。</p>
+          <p className="text-sm text-ink/65">暂未开放会员类型，请联系{orgTerm}秘书处。</p>
         ) : (
           <ApplyForm
             memberTypes={types.map((type) => ({
@@ -41,6 +43,7 @@ export default async function ApplyPage() {
               feeYuan: formatFenAsYuan(type.feeAmount),
               durationMonths: type.durationMonths,
               eligibilityNote: type.eligibilityNote,
+              fields: getMembershipFormFields(type.formSchema),
             }))}
             defaults={{ name: user.name, email: user.email }}
           />

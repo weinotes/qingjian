@@ -97,6 +97,26 @@ export async function getSiteConfig(): Promise<SiteConfig> {
   }
 }
 
+export interface DirectorySettings {
+  enabled: boolean;
+}
+
+export async function getDirectorySettings(): Promise<DirectorySettings> {
+  try {
+    const rows = await getDb().select().from(setting).where(eq(setting.key, "public.directory"));
+    const stored = rows[0]?.value as Partial<DirectorySettings> | undefined;
+    return { enabled: stored?.enabled === true };
+  } catch {
+    return { enabled: false };
+  }
+}
+
+/** 组织类型对应的通用称呼（学会 / 协会 / 研究会 / 机构）。 */
+export async function getOrgTerm(): Promise<string> {
+  const site = await getSiteConfig();
+  return getOrgPreset(site.type).terms.shortName;
+}
+
 function defaultSeo(site: SiteConfig): SeoDefaults {
   return {
     title: `${site.name} — ${site.slogan}`,

@@ -6,9 +6,11 @@ import {
   buildPresetSeed,
   category,
   count,
+  DEFAULT_MEMBERSHIP_APPLICATION_FIELDS,
   eq,
   getOrgPreset,
   getOrgSiteTemplate,
+  memberType,
   page,
   setting,
   userRole,
@@ -86,7 +88,7 @@ export async function performSetup(input: SetupInput): Promise<{ userId: string 
   const template = getOrgSiteTemplate(input.templateId);
   const seed = template
     ? buildOrgSiteTemplateSeed(template, profile.name)
-    : { ...buildPresetSeed(input.type, profile.name, profile.slogan), seo: null };
+    : { ...buildPresetSeed(input.type, profile.name, profile.slogan), seo: null, memberTypes: [] };
 
   const auth = getAuth();
   const result = await auth.api.signUpEmail({
@@ -176,6 +178,27 @@ export async function performSetup(input: SetupInput): Promise<{ userId: string 
         .onConflictDoNothing();
     }
 
+    if (seed.memberTypes.length > 0) {
+      await tx
+        .insert(memberType)
+        .values(
+          seed.memberTypes.map((item, index) => ({
+            id: randomUUID(),
+            code: item.code,
+            name: item.name,
+            feeAmount: Math.round(item.feeYuan * 100),
+            durationMonths: item.durationMonths,
+            requiresApproval: true,
+            eligibilityNote: item.eligibilityNote,
+            formSchema: { fields: [...DEFAULT_MEMBERSHIP_APPLICATION_FIELDS] },
+            // 会费标准未经研究会确认前不对外开放申请，避免公开错误金额。
+            isActive: false,
+            sortOrder: index + 1,
+          })),
+        )
+        .onConflictDoNothing();
+    }
+
     await tx.insert(auditLog).values({
       id: randomUUID(),
       actorId: userId,
@@ -187,6 +210,7 @@ export async function performSetup(input: SetupInput): Promise<{ userId: string 
         templateId: template?.id ?? null,
         categories: seed.categories.map((item) => item.slug),
         pages: seed.pages.map((item) => item.slug),
+        memberTypes: seed.memberTypes.map((item) => item.code),
       },
     });
   });

@@ -1,6 +1,17 @@
 import type { Metadata } from "next";
 
-import { asc, desc, eq, membershipApplication, memberType, user } from "@qingjian/core";
+import {
+  asc,
+  desc,
+  eq,
+  getMembershipFormFields,
+  inArray,
+  media,
+  memberAttachment,
+  membershipApplication,
+  memberType,
+  user,
+} from "@qingjian/core";
 
 import { approveApplicationAction, rejectApplicationAction } from "@/lib/member/actions";
 import { getDb } from "@/lib/db";
@@ -18,6 +29,7 @@ export default async function AdminApplicationsPage() {
       .select({
         application: membershipApplication,
         typeName: memberType.name,
+        typeSchema: memberType.formSchema,
         userEmail: user.email,
         userName: user.name,
       })
@@ -43,6 +55,27 @@ export default async function AdminApplicationsPage() {
       .limit(5),
   ]);
 
+  const pendingIds = pending.map((item) => item.application.id);
+  const attachmentRows = pendingIds.length
+    ? await db
+        .select({
+          applicationId: memberAttachment.applicationId,
+          label: memberAttachment.label,
+          filename: media.filename,
+          storageKey: media.storageKey,
+        })
+        .from(memberAttachment)
+        .innerJoin(media, eq(memberAttachment.mediaId, media.id))
+        .where(inArray(memberAttachment.applicationId, pendingIds))
+    : [];
+  const attachmentsByApplication = new Map<string, typeof attachmentRows>();
+  for (const row of attachmentRows) {
+    if (!row.applicationId) continue;
+    const list = attachmentsByApplication.get(row.applicationId) ?? [];
+    list.push(row);
+    attachmentsByApplication.set(row.applicationId, list);
+  }
+
   return (
     <div>
       <h1 className="font-serif-cn text-2xl font-bold">入会审核</h1>
@@ -54,8 +87,18 @@ export default async function AdminApplicationsPage() {
         </div>
       ) : (
         <ul className="mt-6 space-y-4">
-          {pending.map(({ application, typeName, userEmail, userName }) => {
+          {pending.map(({ application, typeName, typeSchema, userEmail, userName }) => {
             const form = (application.formData ?? {}) as Record<string, string | undefined>;
+            const fields = getMembershipFormFields(typeSchema).filter((field) => field.key !== "name");
+            const knownKeys = new Set(fields.map((field) => field.key));
+            const extraKeys = Object.keys(form).filter(
+              (key) => key !== "name" && !knownKeys.has(key),
+            );
+            const entries = [
+              ...fields.map((field) => ({ label: field.label, value: form[field.key] ?? "" })),
+              ...extraKeys.map((key) => ({ label: key, value: form[key] ?? "" })),
+            ];
+            const attachments = attachmentsByApplication.get(application.id) ?? [];
             return (
               <li key={application.id} className="rounded-2xl border border-ink/10 bg-white/60 p-5">
                 <div className="flex flex-wrap items-center gap-2">
@@ -72,27 +115,31 @@ export default async function AdminApplicationsPage() {
                     <dt className="inline text-ink/50">账号邮箱：</dt>
                     <dd className="inline">{userEmail ?? "—"}</dd>
                   </div>
-                  <div>
-                    <dt className="inline text-ink/50">联系电话：</dt>
-                    <dd className="inline">{form.phone || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="inline text-ink/50">工作单位：</dt>
-                    <dd className="inline">{form.organization || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="inline text-ink/50">职称职务：</dt>
-                    <dd className="inline">{form.title || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="inline text-ink/50">研究方向：</dt>
-                    <dd className="inline">{form.researchField || "—"}</dd>
-                  </div>
-                  <div>
-                    <dt className="inline text-ink/50">联系邮箱：</dt>
-                    <dd className="inline">{form.email || "—"}</dd>
-                  </div>
+                  {entries.map((entry) => (
+                    <div key={entry.label}>
+                      <dt className="inline text-ink/50">{entry.label}：</dt>
+                      <dd className="inline">{entry.value || "—"}</dd>
+                    </div>
+                  ))}
                 </dl>
+                {attachments.length > 0 ? (
+                  <p className="mt-2 text-xs text-ink/65">
+                    证明材料：
+                    {attachments.map((item, index) => (
+                      <span key={`${item.storageKey}-${index}`}>
+                        {index > 0 ? " · " : ""}
+                        <a
+                          className="text-bamboo underline"
+                          href={`/uploads/${item.storageKey}`}
+                          target="_blank"
+                          rel="noreferrer"
+                        >
+                          {item.label ?? "附件"}：{item.filename}
+                        </a>
+                      </span>
+                    ))}
+                  </p>
+                ) : null}
                 <div className="mt-4 flex flex-wrap items-start gap-3">
                   <form action={approveApplicationAction}>
                     <input type="hidden" name="id" value={application.id} />

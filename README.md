@@ -76,6 +76,7 @@ pnpm dev                          # start web (port 3000) and worker together
 
 - First-run setup: open <http://localhost:3000/setup>. The wizard defaults to the Sichuan Mao Poetry Research Association template, while generic society / association / institute / other presets remain available; it seeds terminology, homepage order, categories and editable placeholder pages
 - CLI alternative for creating an admin: `pnpm --filter @qingjian/web init-admin -- admin@example.com 'ChangeMe123!' '系统管理员'` (does not seed categories or pages)
+- Idempotent demo dataset for evaluation: `pnpm --filter @qingjian/web seed-demo`
 - Portal homepage: <http://localhost:3000>; health check: `GET /healthz`
 - Admin console: <http://localhost:3000/login> (edit the site profile or switch organisation type under 系统设置)
 - Web only: `pnpm --filter @qingjian/web dev`

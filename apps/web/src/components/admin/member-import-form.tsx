@@ -9,7 +9,10 @@ import {
 
 const initialState: MemberImportState = {
   error: null,
-  imported: 0,
+  updated: 0,
+  created: 0,
+  linked: 0,
+  unlinked: 0,
   skipped: 0,
   messages: [],
   fileName: null,
@@ -37,7 +40,9 @@ export function MemberImportForm() {
         </button>
       </div>
       <p className="text-xs leading-relaxed text-ink/55">
-        按「会员编号」匹配已有会员档案并更新字段（姓名、会员类型、状态、单位、职务、研究领域、邮箱、电话、日期、备注）；不存在的编号会跳过。建议先点击页面上的「导出 CSV」，修改后再导入，单次最多 2000 行、2 MB。
+        有「会员编号」的行按编号更新已有档案；编号留空或系统里不存在时新建会员档案，便于一次性迁入旧名册。
+        新建行必须填写「会员类型」（可填类型名称或 code）；邮箱若已对应一个尚无会员档案的账号会自动关联，否则档案处于「未绑定账号」状态。
+        同一电话或邮箱已存在于其他会员时按重复跳过。建议先点「导出 CSV」作为模板，单次最多 2000 行、2 MB。
       </p>
 
       {state.error ? (
@@ -45,10 +50,11 @@ export function MemberImportForm() {
           {state.error}
         </p>
       ) : null}
-      {state.imported > 0 || state.skipped > 0 ? (
+      {state.updated > 0 || state.created > 0 || state.skipped > 0 ? (
         <div className="rounded-xl bg-bamboo/10 px-4 py-3 text-sm text-ink/75" role="status">
           <p className="font-medium text-bamboo">
-            {state.fileName ? `${state.fileName}：` : ""}成功更新 {state.imported} 条，跳过 {state.skipped} 条。
+            {state.fileName ? `${state.fileName}：` : ""}更新 {state.updated} 条，新建 {state.created} 条（自动关联账号{" "}
+            {state.linked} 条、未绑定账号 {state.unlinked} 条），跳过 {state.skipped} 条。
           </p>
           {state.messages.length > 0 ? (
             <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-ink/65">

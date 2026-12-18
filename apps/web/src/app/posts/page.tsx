@@ -5,39 +5,43 @@ import { and, category, desc, eq, media, post } from "@qingjian/core";
 
 import { PortalFooter, PortalHeader, formatDate } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { getOrgTerm } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "文章与公告 · 青简 Qingjian",
-  description: "学会公告、通知与新闻动态。",
+  description: "通知公告、机构动态与学术资讯。",
 };
 
 export default async function PostsPage() {
-  const rows = await getDb()
-    .select({
-      id: post.id,
-      title: post.title,
-      slug: post.slug,
-      excerpt: post.excerpt,
-      publishedAt: post.publishedAt,
-      isPinned: post.isPinned,
-      categoryName: category.name,
-      categorySlug: category.slug,
-      coverKey: media.storageKey,
-    })
-    .from(post)
-    .leftJoin(category, eq(post.categoryId, category.id))
-    .leftJoin(media, eq(post.coverMediaId, media.id))
-    .where(and(eq(post.status, "published"), eq(post.visibility, "public")))
-    .orderBy(desc(post.isPinned), desc(post.publishedAt));
+  const [rows, orgTerm] = await Promise.all([
+    getDb()
+      .select({
+        id: post.id,
+        title: post.title,
+        slug: post.slug,
+        excerpt: post.excerpt,
+        publishedAt: post.publishedAt,
+        isPinned: post.isPinned,
+        categoryName: category.name,
+        categorySlug: category.slug,
+        coverKey: media.storageKey,
+      })
+      .from(post)
+      .leftJoin(category, eq(post.categoryId, category.id))
+      .leftJoin(media, eq(post.coverMediaId, media.id))
+      .where(and(eq(post.status, "published"), eq(post.visibility, "public")))
+      .orderBy(desc(post.isPinned), desc(post.publishedAt)),
+    getOrgTerm(),
+  ]);
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:px-8">
         <h1 className="font-serif-cn text-3xl font-bold">文章与公告</h1>
-        <p className="mt-2 text-sm text-ink/60">学会的通知、公告与最新动态。</p>
+        <p className="mt-2 text-sm text-ink/60">{orgTerm}的通知、公告与最新动态。</p>
         {rows.length === 0 ? (
           <p className="mt-10 rounded-2xl border border-dashed border-ink/20 p-10 text-center text-sm text-ink/60">
             暂无公开内容。

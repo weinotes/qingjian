@@ -25,7 +25,7 @@ import {
 } from "@/components/portal/home-sections";
 import { getDb } from "@/lib/db";
 import { isSetupInitialized } from "@/lib/setup-service";
-import { getSeoSettings, getSiteConfig } from "@/lib/site";
+import { getDirectorySettings, getSeoSettings, getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +43,7 @@ export default async function HomePage() {
     redirect("/setup");
   }
 
-  const site = await getSiteConfig();
+  const [site, directory] = await Promise.all([getSiteConfig(), getDirectorySettings()]);
   const preset = getOrgPreset(site.type);
   const { terms } = preset;
   const db = getDb();
@@ -408,6 +408,13 @@ export default async function HomePage() {
                   会费订单
                 </Link>
               </li>
+              {directory.enabled ? (
+                <li>
+                  <Link className="hover:text-paper" href="/members">
+                    会员名录
+                  </Link>
+                </li>
+              ) : null}
               <li>
                 <Link className="hover:text-paper" href="/login">
                   管理员登录

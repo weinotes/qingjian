@@ -34,6 +34,22 @@ describe("organisation site templates", () => {
     expect(template.pages.every((item) => item.content.includes("{{name}}"))).toBe(true);
   });
 
+  it("seeds placeholder member types that stay closed until fees are confirmed", () => {
+    const template = getDefaultOrgSiteTemplate();
+    expect(template.memberTypes.map((item) => item.code)).toEqual([
+      "individual",
+      "collective",
+      "honorary",
+    ]);
+    expect(template.memberTypes.every((item) => item.eligibilityNote.includes("待研究会确认"))).toBe(
+      true,
+    );
+    expect(template.memberTypes.every((item) => item.durationMonths >= 1)).toBe(true);
+    const seed = buildOrgSiteTemplateSeed(template, "测试研究会");
+    expect(seed.memberTypes.map((item) => item.name)).toEqual(["个人会员", "团体会员", "荣誉会员"]);
+    expect(seed.categories.length).toBeGreaterThan(0);
+  });
+
   it("hydrates organisation names into seeded pages and SEO", () => {
     const template = getDefaultOrgSiteTemplate();
     const seed = buildOrgSiteTemplateSeed(template, "测试研究会");

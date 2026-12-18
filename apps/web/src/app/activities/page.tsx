@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "活动 · 青简 Qingjian",
-  description: "学会会议、年会与学术活动报名。",
+  description: "会议、年会与学术活动报名。",
 };
 
 const modeLabels: Record<string, string> = { offline: "线下", online: "线上", hybrid: "线上 + 线下" };

@@ -4,17 +4,23 @@ import Link from "next/link";
 import {
   ORDER_STATUSES,
   PAYMENT_CHANNELS,
+  can,
   desc,
   eq,
   feeOrder,
+  feeRefund,
   inArray,
+  invoiceRecord,
+  media,
   member,
   memberType,
   payment,
+  sql,
   user,
 } from "@qingjian/core";
 
 import { confirmOrderPaymentAction } from "@/lib/member/order-actions";
+import { recordInvoiceAction, registerRefundAction } from "@/lib/admin/finance-actions";
 import { getDb } from "@/lib/db";
 import {
   buildOrderWhere,
@@ -49,6 +55,24 @@ const channelLabels: Record<string, string> = {
   alipay: "支付宝",
 };
 
+const errorMessages: Record<string, string> = {
+  not_pending: "该订单已不是待支付状态，无法核销。",
+  refund_reason: "请填写退费原因（2–300 个字符）。",
+  refund_amount: "退费金额格式不正确，或超过了实收金额。",
+  refund_no_payment: "未找到该订单的已支付流水，无法登记退费。",
+  invoice_title: "请填写发票抬头（不超过 200 个字符）。",
+  invoice_state: "开票信息不合法，请检查状态、发票号、税号与备注长度。",
+  invoice_no: "开票状态为「已开票」时必须填写发票号。",
+  invoice_not_paid: "只有已支付的订单才能登记开票信息。",
+  proof: "凭证图片上传失败：仅支持 5 MB 以内的 JPG、PNG、WebP、GIF、AVIF 图片。",
+};
+
+const invoiceStatusLabels: Record<string, string> = {
+  not_required: "无需开票",
+  pending: "待开票",
+  issued: "已开票",
+};
+
 function formatYuan(fen: number): string {
   return (fen / 100).toLocaleString("zh-CN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
@@ -66,7 +90,9 @@ export default async function AdminOrdersPage({
     to?: string;
   }>;
 }) {
-  await requireAdmin("orders.view");
+  const session = await requireAdmin("orders.view");
+  const canRefund = can(session.roles, "payments.refund");
+  const canInvoice = can(session.roles, "invoices.manage");
   const query = await searchParams;
   const { ok, error } = query;
   const filters = parseOrderFilters(query);
@@ -99,14 +125,36 @@ export default async function AdminOrdersPage({
           status: payment.status,
           payerNote: payment.payerNote,
           updatedAt: payment.updatedAt,
+          proofKey: sql<string | null>`${media.storageKey}`,
         })
         .from(payment)
+        .leftJoin(media, eq(payment.proofMediaId, media.id))
         .where(inArray(payment.orderId, orderIds))
     : [];
   const paymentByOrder = new Map<string, (typeof payments)[number]>();
   for (const row of payments) {
     paymentByOrder.set(row.orderId, selectPreferredPayment(paymentByOrder.get(row.orderId), row));
   }
+
+  const [refundRows, invoiceRows] = orderIds.length
+    ? await Promise.all([
+        db
+          .select({
+            orderId: feeRefund.orderId,
+            amount: feeRefund.amount,
+            reason: feeRefund.reason,
+            channelNote: feeRefund.channelNote,
+            refundedAt: feeRefund.refundedAt,
+            proofKey: sql<string | null>`${media.storageKey}`,
+          })
+          .from(feeRefund)
+          .leftJoin(media, eq(feeRefund.proofMediaId, media.id))
+          .where(inArray(feeRefund.orderId, orderIds)),
+        db.select().from(invoiceRecord).where(inArray(invoiceRecord.orderId, orderIds)),
+      ])
+    : [[], []];
+  const refundByOrder = new Map(refundRows.map((row) => [row.orderId, row]));
+  const invoiceByOrder = new Map(invoiceRows.map((row) => [row.orderId, row]));
 
   return (
     <div>
@@ -117,12 +165,22 @@ export default async function AdminOrdersPage({
             共显示 {orders.length} 笔订单（最多显示 200 笔）。核对到账后点击「确认核销」，系统会自动记录收款流水并更新会员有效期。
           </p>
         </div>
-        <Link
-          href={`/admin/orders/export${filterQuery}`}
-          className="inline-flex h-10 items-center rounded-full border border-ink/15 px-4 text-sm font-medium text-ink/80 hover:bg-ink/5"
-        >
-          导出 CSV
-        </Link>
+        <div className="flex flex-wrap items-center gap-2">
+          <Link
+            href={`/admin/orders/export${filterQuery}`}
+            className="inline-flex h-10 items-center rounded-full border border-ink/15 px-4 text-sm font-medium text-ink/80 hover:bg-ink/5"
+          >
+            导出 CSV
+          </Link>
+          {canInvoice ? (
+            <Link
+              href="/admin/orders/invoices/export"
+              className="inline-flex h-10 items-center rounded-full border border-ink/15 px-4 text-sm font-medium text-ink/80 hover:bg-ink/5"
+            >
+              导出开票清单
+            </Link>
+          ) : null}
+        </div>
       </div>
 
       <form
@@ -199,9 +257,19 @@ export default async function AdminOrdersPage({
           核销成功，会员有效期已更新。
         </p>
       ) : null}
+      {ok === "refunded" ? (
+        <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo">
+          退费已登记，订单与流水状态已更新为已退款。会员有效期不会自动回退，如需调整请到会员档案中修改。
+        </p>
+      ) : null}
+      {ok === "invoice" ? (
+        <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo">
+          开票信息已保存。
+        </p>
+      ) : null}
       {error ? (
         <p className="mt-4 rounded-xl bg-cinnabar/10 px-4 py-2.5 text-sm text-cinnabar">
-          {error === "not_pending" ? "该订单已不是待支付状态，无法核销。" : "操作失败，请稍后重试。"}
+          {errorMessages[error] ?? "操作失败，请稍后重试。"}
         </p>
       ) : null}
 
@@ -213,6 +281,8 @@ export default async function AdminOrdersPage({
         <ul className="mt-6 space-y-3">
           {orders.map(({ order, memberName, memberNo, typeName, userEmail }) => {
             const latestPayment = paymentByOrder.get(order.id);
+            const refund = refundByOrder.get(order.id);
+            const invoice = invoiceByOrder.get(order.id);
             return (
               <li key={order.id} className="rounded-2xl border border-ink/10 bg-white/60 p-4">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -256,6 +326,44 @@ export default async function AdminOrdersPage({
                     {order.status === "pending" && latestPayment?.payerNote ? (
                       <p className="mt-1.5 rounded-lg bg-bamboo/10 px-2.5 py-1.5 text-xs text-bamboo">
                         会员已提交转账信息：{latestPayment.payerNote}
+                        {latestPayment.proofKey ? (
+                          <a
+                            className="ml-2 underline"
+                            href={`/uploads/${latestPayment.proofKey}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            查看凭证
+                          </a>
+                        ) : null}
+                      </p>
+                    ) : null}
+                    {refund ? (
+                      <p className="mt-1.5 rounded-lg bg-ink/5 px-2.5 py-1.5 text-xs text-ink/65">
+                        已退费 ¥ {formatYuan(refund.amount)}
+                        {refund.reason ? ` · ${refund.reason}` : ""}
+                        {refund.channelNote ? ` · ${refund.channelNote}` : ""}
+                        {refund.refundedAt ? ` · ${refund.refundedAt.toLocaleString("zh-CN")}` : ""}
+                        {refund.proofKey ? (
+                          <a
+                            className="ml-2 underline"
+                            href={`/uploads/${refund.proofKey}`}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            查看退费凭证
+                          </a>
+                        ) : null}
+                      </p>
+                    ) : null}
+                    {invoice ? (
+                      <p className="mt-1.5 rounded-lg bg-ink/5 px-2.5 py-1.5 text-xs text-ink/65">
+                        开票：{invoiceStatusLabels[invoice.status] ?? invoice.status} · {invoice.title}
+                        {invoice.taxNo ? ` · 税号 ${invoice.taxNo}` : ""}
+                        {invoice.invoiceNo ? ` · 发票号 ${invoice.invoiceNo}` : ""}
+                        {invoice.issuedAt
+                          ? ` · 开具于 ${invoice.issuedAt.toLocaleString("zh-CN")}`
+                          : ""}
                       </p>
                     ) : null}
                   </div>
@@ -271,6 +379,132 @@ export default async function AdminOrdersPage({
                     </form>
                   ) : null}
                 </div>
+                {order.status === "paid" && (canRefund || canInvoice) ? (
+                  <div className="mt-3 space-y-2 border-t border-ink/10 pt-3 text-xs">
+                    {canRefund ? (
+                      <details>
+                        <summary className="cursor-pointer font-medium text-ink/70">退费登记</summary>
+                        <form action={registerRefundAction} className="mt-2 grid gap-2 sm:grid-cols-2">
+                          <input type="hidden" name="orderId" value={order.id} />
+                          <label className="text-ink/55">
+                            退费金额（元）
+                            <input
+                              name="amount"
+                              required
+                              inputMode="decimal"
+                              defaultValue={(order.amount / 100).toFixed(2)}
+                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
+                            />
+                          </label>
+                          <label className="text-ink/55">
+                            退费渠道说明（可选）
+                            <input
+                              name="channelNote"
+                              maxLength={120}
+                              placeholder="例如：原路退回 / 线下转账"
+                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
+                            />
+                          </label>
+                          <label className="text-ink/55 sm:col-span-2">
+                            退费原因（必填）
+                            <input
+                              name="reason"
+                              required
+                              minLength={2}
+                              maxLength={300}
+                              placeholder="例如：重复缴费 / 会员退会"
+                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
+                            />
+                          </label>
+                          <label className="text-ink/55 sm:col-span-2">
+                            退费凭证截图（可选，5 MB 以内）
+                            <input
+                              name="proof"
+                              type="file"
+                              accept="image/*"
+                              className="mt-1 block w-full text-xs text-ink/70 file:mr-2 file:cursor-pointer file:rounded-full file:border-0 file:bg-ink/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink hover:file:bg-ink/15"
+                            />
+                          </label>
+                          <div className="sm:col-span-2">
+                            <button
+                              type="submit"
+                              className="h-9 rounded-full border border-cinnabar/40 px-4 text-xs font-medium text-cinnabar hover:bg-cinnabar/10"
+                            >
+                              确认登记退费
+                            </button>
+                          </div>
+                        </form>
+                      </details>
+                    ) : null}
+                    {canInvoice ? (
+                      <details>
+                        <summary className="cursor-pointer font-medium text-ink/70">
+                          {invoice ? "修改开票信息" : "开票登记"}
+                        </summary>
+                        <form action={recordInvoiceAction} className="mt-2 grid gap-2 sm:grid-cols-2">
+                          <input type="hidden" name="orderId" value={order.id} />
+                          <label className="text-ink/55">
+                            发票抬头（必填）
+                            <input
+                              name="title"
+                              required
+                              maxLength={200}
+                              defaultValue={invoice?.title ?? memberName ?? ""}
+                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
+                            />
+                          </label>
+                          <label className="text-ink/55">
+                            税号（可选）
+                            <input
+                              name="taxNo"
+                              maxLength={60}
+                              defaultValue={invoice?.taxNo ?? ""}
+                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
+                            />
+                          </label>
+                          <label className="text-ink/55">
+                            开票状态
+                            <select
+                              name="status"
+                              defaultValue={invoice?.status ?? "pending"}
+                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
+                            >
+                              <option value="pending">待开票</option>
+                              <option value="issued">已开票</option>
+                              <option value="not_required">无需开票</option>
+                            </select>
+                          </label>
+                          <label className="text-ink/55">
+                            发票号（已开票时必填）
+                            <input
+                              name="invoiceNo"
+                              maxLength={80}
+                              defaultValue={invoice?.invoiceNo ?? ""}
+                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
+                            />
+                          </label>
+                          <label className="text-ink/55 sm:col-span-2">
+                            备注（可选）
+                            <input
+                              name="remark"
+                              maxLength={300}
+                              defaultValue={invoice?.remark ?? ""}
+                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
+                            />
+                          </label>
+                          <div className="sm:col-span-2">
+                            <button
+                              type="submit"
+                              className="h-9 rounded-full bg-ink px-4 text-xs font-semibold text-paper hover:bg-ink/90"
+                            >
+                              保存开票信息
+                            </button>
+                          </div>
+                        </form>
+                      </details>
+                    ) : null}
+                  </div>
+                ) : null}
               </li>
             );
           })}

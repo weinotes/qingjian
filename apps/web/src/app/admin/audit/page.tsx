@@ -13,6 +13,14 @@ export const metadata: Metadata = { title: "操作日志 · 青简管理后台" 
 
 const actionLabels: Record<string, string> = {
   "system.setup": "完成系统初始化",
+  "system.apply_template": "应用站点模板",
+  "api.token_rotate": "生成/重置 API 令牌",
+  "api.token_revoke": "停用 API 令牌",
+  "notification.template_save": "更新通知模板",
+  "webhook.endpoint_add": "添加 Webhook",
+  "webhook.endpoint_toggle": "切换 Webhook 状态",
+  "webhook.endpoint_delete": "删除 Webhook",
+  "webhook.test": "发送 Webhook 测试",
   "settings.update_org_profile": "更新站点设置",
   "admin.create": "创建管理员",
   "admin.role.grant": "授予管理员角色",
@@ -25,12 +33,37 @@ const actionLabels: Record<string, string> = {
   "fee_order.create": "创建会费订单",
   "fee_order.transfer_submitted": "提交转账信息",
   "fee_order.manual_confirm": "人工核销会费",
+  "fee_order.refund": "登记会费退费",
+  "fee_order.invoice_update": "更新开票信息",
+  "fee_order.online_payment_started": "发起在线支付",
+  "fee_order.online_paid": "在线支付入账",
+  "member.self_update": "会员更新个人资料",
+  "member.attachment_upload": "上传证明材料",
+  "member.attachment_delete": "删除证明材料",
+  "branch.create": "新建分支机构",
+  "branch.update": "更新分支机构",
+  "branch.delete": "删除分支机构",
   "activity.create": "创建活动",
   "activity.update": "更新活动",
   "activity.delete": "删除活动",
   "activity.registration_created": "活动报名",
   "activity.registration_promoted": "候补转为正式报名",
   "activity.registration_cancelled": "取消活动报名",
+  "activity.checkin": "活动签到",
+  "activity.checkin_undo": "撤销活动签到",
+  "paper.call_create": "新建征文",
+  "paper.call_update": "更新征文",
+  "paper.call_delete": "删除征文",
+  "paper.submit": "提交投稿",
+  "paper.review": "征文评审",
+  "election.create": "新建选举",
+  "election.update": "更新选举",
+  "election.delete": "删除选举",
+  "election.candidate_add": "添加候选人",
+  "election.candidate_delete": "删除候选人",
+  "election.vote": "参与投票",
+  "donation.create": "登记捐赠",
+  "donation.delete": "删除捐赠记录",
   "post.delete": "删除文章",
   "category.delete": "删除栏目",
   "page.delete": "删除单页",
@@ -41,6 +74,14 @@ const actionLabels: Record<string, string> = {
 const targetTypeLabels: Record<string, string> = {
   activity: "活动",
   activity_registration: "活动报名",
+  call_for_papers: "征文",
+  paper_submission: "投稿",
+  election: "换届选举",
+  election_candidate: "候选人",
+  donation: "捐赠",
+  branch: "分支机构",
+  notification_template: "通知模板",
+  webhook_endpoint: "Webhook",
   category: "栏目",
   fee_order: "会费订单",
   media: "媒体",
@@ -54,6 +95,7 @@ const targetTypeLabels: Record<string, string> = {
 };
 
 const targetTypes = Object.keys(targetTypeLabels);
+const PAGE_SIZE = 50;
 
 function formatDateTime(date: Date): string {
   return date.toLocaleString("zh-CN", {
@@ -77,6 +119,7 @@ export default async function AdminAuditPage({
     targetType?: string;
     from?: string;
     to?: string;
+    page?: string;
   }>;
 }) {
   await requireAdmin("audit.view");
@@ -86,7 +129,22 @@ export default async function AdminAuditPage({
   const targetType = targetTypes.includes(query.targetType ?? "") ? query.targetType : undefined;
   const from = parseCalendarDate(query.from);
   const to = parseCalendarDate(query.to);
+  const parsedPage = Number.parseInt(query.page ?? "1", 10);
+  const page = Number.isFinite(parsedPage) && parsedPage > 0 ? Math.min(parsedPage, 200) : 1;
   const hasFilters = Boolean(keyword || action || targetType || from || to);
+
+  const filterParams = new URLSearchParams();
+  if (keyword) filterParams.set("q", keyword);
+  if (action) filterParams.set("action", action);
+  if (targetType) filterParams.set("targetType", targetType);
+  if (from) filterParams.set("from", from);
+  if (to) filterParams.set("to", to);
+  const pageQuery = (target: number) => {
+    const search = new URLSearchParams(filterParams);
+    if (target > 1) search.set("page", String(target));
+    const value = search.toString();
+    return value ? `?${value}` : "";
+  };
 
   const where = and(
     keyword
@@ -114,14 +172,17 @@ export default async function AdminAuditPage({
     .leftJoin(user, eq(auditLog.actorId, user.id));
   const rows = await (where ? baseQuery.where(where) : baseQuery)
     .orderBy(desc(auditLog.createdAt))
-    .limit(200);
+    .limit(PAGE_SIZE + 1)
+    .offset((page - 1) * PAGE_SIZE);
+  const hasMore = rows.length > PAGE_SIZE;
+  const visible = hasMore ? rows.slice(0, PAGE_SIZE) : rows;
 
   return (
     <div>
       <div>
         <h1 className="font-serif-cn text-2xl font-bold">操作日志</h1>
         <p className="mt-1 text-sm text-ink/60">
-          查询管理员与会员的关键操作记录，最多显示最新 200 条。
+          查询管理员与会员的关键操作记录，每页 {PAGE_SIZE} 条，按时间倒序翻页。
         </p>
       </div>
 
@@ -187,13 +248,13 @@ export default async function AdminAuditPage({
         </div>
       </form>
 
-      {rows.length === 0 ? (
+      {visible.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-ink/20 bg-white/40 p-10 text-center text-sm text-ink/60">
           {hasFilters ? "没有符合条件的操作记录。" : "还没有操作日志。"}
         </div>
       ) : (
         <ul className="mt-6 space-y-3">
-          {rows.map(({ log, actorName, actorEmail }) => (
+          {visible.map(({ log, actorName, actorEmail }) => (
             <li key={log.id} className="rounded-2xl border border-ink/10 bg-white/60 p-4">
               <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
                 <div className="min-w-0">
@@ -232,6 +293,32 @@ export default async function AdminAuditPage({
           ))}
         </ul>
       )}
+
+      {page > 1 || hasMore ? (
+        <div className="mt-6 flex items-center justify-between text-sm text-ink/65">
+          {page > 1 ? (
+            <Link
+              href={pageQuery(page - 1)}
+              className="inline-flex h-10 items-center rounded-full border border-ink/15 px-4 font-medium text-ink/80 hover:bg-ink/5"
+            >
+              ← 上一页
+            </Link>
+          ) : (
+            <span />
+          )}
+          <span>第 {page} 页 · 每页 {PAGE_SIZE} 条</span>
+          {hasMore ? (
+            <Link
+              href={pageQuery(page + 1)}
+              className="inline-flex h-10 items-center rounded-full border border-ink/15 px-4 font-medium text-ink/80 hover:bg-ink/5"
+            >
+              下一页 →
+            </Link>
+          ) : (
+            <span />
+          )}
+        </div>
+      ) : null}
     </div>
   );
 }

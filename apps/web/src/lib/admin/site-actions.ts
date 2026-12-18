@@ -107,6 +107,7 @@ export async function saveSiteSettings(
     accountNo: parsed.data.bankAccountNo,
   };
 
+  const directoryEnabled = formData.get("directoryEnabled") === "on";
   const now = new Date();
   const db = getDb();
   await db.transaction(async (tx) => {
@@ -123,6 +124,18 @@ export async function saveSiteSettings(
       .onConflictDoUpdate({
         target: setting.key,
         set: { value: seo, updatedBy: session.user.id, updatedAt: now },
+      });
+    await tx
+      .insert(setting)
+      .values({
+        key: "public.directory",
+        value: { enabled: directoryEnabled },
+        updatedBy: session.user.id,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: setting.key,
+        set: { value: { enabled: directoryEnabled }, updatedBy: session.user.id, updatedAt: now },
       });
     await tx
       .insert(setting)
@@ -147,6 +160,7 @@ export async function saveSiteSettings(
       orgType: profile.type,
       seoTitle: seo.title,
       bankTransferConfigured: Boolean(bankTransfer.accountName || bankTransfer.accountNo),
+      directoryEnabled,
     },
   });
 

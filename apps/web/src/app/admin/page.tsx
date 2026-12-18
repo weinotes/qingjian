@@ -12,6 +12,7 @@ import {
 
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
+import { getOrgTerm } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +26,7 @@ function formatYuan(fen: number): string {
 
 export default async function AdminDashboardPage() {
   const session = await requireAdmin();
+  const orgTerm = await getOrgTerm();
   const db = getDb();
 
   const [[membersTotal], [membersActive], [applicationsPending], [ordersPending], [postsPublished], [revenue]] =
@@ -58,7 +60,7 @@ export default async function AdminDashboardPage() {
         <div>
           <h1 className="font-serif-cn text-2xl font-bold sm:text-3xl">仪表盘</h1>
           <p className="mt-1.5 text-sm text-ink/60">
-            欢迎回来，{session.user.name}。这里是学会日常运转的概览。
+            欢迎回来，{session.user.name}。这里是{orgTerm}日常运转的概览。
           </p>
         </div>
       </div>

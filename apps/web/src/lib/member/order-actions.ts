@@ -18,8 +18,10 @@ import {
 
 import { writeAudit } from "@/lib/audit";
 import { getDb } from "@/lib/db";
+import { storeImageUpload } from "@/lib/media-store";
 import { notifyUser } from "@/lib/notify";
 import { requireAdmin, requireUser } from "@/lib/session";
+import { emitWebhook } from "@/lib/webhooks";
 
 function todayShanghai(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
@@ -113,8 +115,16 @@ export async function submitBankTransferAction(formData: FormData): Promise<void
   if (!order || order.userId !== user.id) redirect("/member/orders");
   if (order.status !== "pending") redirect(`/member/orders/${orderId}`);
 
+  const proof = formData.get("proof");
+  let proofMediaId: string | null = null;
+  if (proof instanceof File && proof.size > 0) {
+    const stored = await storeImageUpload(proof, user.id);
+    if (!stored.ok) redirect(`/member/orders/${orderId}?error=proof`);
+    proofMediaId = stored.media.id;
+  }
+
   const existing = await db
-    .select({ id: payment.id })
+    .select({ id: payment.id, proofMediaId: payment.proofMediaId })
     .from(payment)
     .where(
       and(
@@ -127,7 +137,11 @@ export async function submitBankTransferAction(formData: FormData): Promise<void
   if (existing[0]) {
     await db
       .update(payment)
-      .set({ payerNote, updatedAt: new Date() })
+      .set({
+        payerNote,
+        ...(proofMediaId ? { proofMediaId } : {}),
+        updatedAt: new Date(),
+      })
       .where(eq(payment.id, existing[0].id));
   } else {
     await db.insert(payment).values({
@@ -138,6 +152,7 @@ export async function submitBankTransferAction(formData: FormData): Promise<void
       amount: order.amount,
       status: "created",
       payerNote,
+      proofMediaId,
     });
   }
 
@@ -146,7 +161,7 @@ export async function submitBankTransferAction(formData: FormData): Promise<void
     action: "fee_order.transfer_submitted",
     targetType: "fee_order",
     targetId: order.id,
-    diff: { orderNo: order.orderNo, payerNote },
+    diff: { orderNo: order.orderNo, payerNote, hasProof: Boolean(proofMediaId) },
   });
 
   revalidatePath(`/member/orders/${orderId}`);
@@ -244,6 +259,12 @@ export async function confirmOrderPaymentAction(formData: FormData): Promise<voi
     title: "会费订单已确认收款",
     body: `订单 ${order.orderNo} 已确认收款。${order.periodStart && order.periodEnd ? `会员有效期：${order.periodStart} 至 ${order.periodEnd}。` : ""}`,
     link: "/member",
+  });
+  await emitWebhook("order.paid", {
+    orderNo: order.orderNo,
+    amount: order.amount,
+    channel: "manual",
+    userId: order.userId,
   });
 
   revalidatePath("/admin/orders");

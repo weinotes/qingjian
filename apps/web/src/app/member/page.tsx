@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 
 import {
   and,
+  callForPapers,
   count,
   desc,
   eq,
@@ -14,6 +15,7 @@ import {
   member,
   membershipApplication,
   memberType,
+  paperSubmission,
 } from "@qingjian/core";
 
 import { getDb } from "@/lib/db";
@@ -38,8 +40,13 @@ const memberStatusLabels: Record<string, string> = {
   resigned: "已退会",
 };
 
-export default async function MemberHomePage() {
+export default async function MemberHomePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ updated?: string }>;
+}) {
   const user = await requireUser();
+  const { updated } = await searchParams;
   const db = getDb();
 
   const [memberRows, applications, registrations, notifications, unreadRows] = await Promise.all([
@@ -86,6 +93,20 @@ export default async function MemberHomePage() {
   ]);
 
   const record = memberRows[0];
+  const submissions = await db
+    .select({
+      id: paperSubmission.id,
+      title: paperSubmission.title,
+      status: paperSubmission.status,
+      reviewNote: paperSubmission.reviewNote,
+      createdAt: paperSubmission.createdAt,
+      callTitle: callForPapers.title,
+      callSlug: callForPapers.slug,
+    })
+    .from(paperSubmission)
+    .innerJoin(callForPapers, eq(paperSubmission.callId, callForPapers.id))
+    .where(eq(paperSubmission.userId, user.id))
+    .orderBy(desc(paperSubmission.createdAt));
   const unreadCount = unreadRows[0]?.value ?? 0;
 
   if (!record && applications.length === 0) {
@@ -97,6 +118,12 @@ export default async function MemberHomePage() {
     <div>
       <h1 className="font-serif-cn text-2xl font-bold sm:text-3xl">会员中心</h1>
       <p className="mt-1.5 text-sm text-ink/60">您好，{user.name}。</p>
+
+      {updated === "profile" ? (
+        <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo">
+          个人资料已更新。
+        </p>
+      ) : null}
 
       {record ? (
         <section className="mt-6 rounded-2xl border border-ink/10 bg-white/60 p-6">
@@ -147,6 +174,18 @@ export default async function MemberHomePage() {
               className="inline-flex h-10 items-center rounded-full bg-ink px-5 text-sm font-semibold text-paper hover:bg-ink/90"
             >
               {record.member.validUntil ? "续费 / 查看会费订单" : "缴纳会费"}
+            </Link>
+            <Link
+              href="/member/profile"
+              className="inline-flex h-10 items-center rounded-full border border-ink/15 px-5 text-sm font-medium text-ink/80 hover:bg-ink/5"
+            >
+              编辑个人资料
+            </Link>
+            <Link
+              href="/member/card"
+              className="inline-flex h-10 items-center rounded-full border border-ink/15 px-5 text-sm font-medium text-ink/80 hover:bg-ink/5"
+            >
+              电子会员卡
             </Link>
           </div>
         </section>
@@ -289,6 +328,48 @@ export default async function MemberHomePage() {
                         ? "已签到"
                         : "已取消"}
                 </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {submissions.length > 0 ? (
+        <section className="mt-6 rounded-2xl border border-ink/10 bg-white/60 p-6">
+          <h2 className="font-serif-cn text-lg font-bold">我的投稿</h2>
+          <ul className="mt-4 space-y-3 text-sm">
+            {submissions.map((item) => (
+              <li key={item.id} className="border-b border-ink/5 pb-3 last:border-0 last:pb-0">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <Link className="font-medium hover:text-bamboo" href={`/papers/${item.callSlug}`}>
+                      {item.title}
+                    </Link>
+                    <span className="ml-2 text-xs text-ink/50">{item.callTitle}</span>
+                  </span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                      item.status === "accepted"
+                        ? "bg-bamboo/15 text-bamboo"
+                        : item.status === "rejected"
+                          ? "bg-cinnabar/15 text-cinnabar"
+                          : item.status === "revision"
+                            ? "bg-ink/10 text-ink/70"
+                            : "bg-ink/5 text-ink/60"
+                    }`}
+                  >
+                    {item.status === "submitted"
+                      ? "评审中"
+                      : item.status === "revision"
+                        ? "需修改后重投"
+                        : item.status === "accepted"
+                          ? "已录用"
+                          : "未录用"}
+                  </span>
+                </div>
+                {item.reviewNote ? (
+                  <p className="mt-1 text-xs text-ink/60">评审意见：{item.reviewNote}</p>
+                ) : null}
               </li>
             ))}
           </ul>

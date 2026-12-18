@@ -35,17 +35,24 @@ export async function GET(
     .leftJoin(user, eq(activityRegistration.userId, user.id))
     .where(eq(activityRegistration.activityId, id));
 
+  const statusLabels: Record<string, string> = {
+    confirmed: "已确认",
+    waitlisted: "候补",
+    cancelled: "已取消",
+    attended: "已签到",
+  };
   const fields = getActivityRegistrationFields(act.formSchema);
   const rowsToExport = [
-    [...fields.map((field) => field.label), "状态", "账号邮箱", "报名时间"],
+    [...fields.map((field) => field.label), "状态", "账号邮箱", "报名时间", "签到时间"],
   ];
   for (const { registration, userEmail } of rows) {
     const form = (registration.formData ?? {}) as Record<string, string | undefined>;
     rowsToExport.push([
       ...fields.map((field) => form[field.key] ?? ""),
-      registration.status,
+      statusLabels[registration.status] ?? registration.status,
       userEmail ?? "",
       registration.createdAt.toISOString(),
+      registration.checkedInAt ? registration.checkedInAt.toISOString() : "",
     ]);
   }
   const filename = `registrations-${act.slug}.csv`;

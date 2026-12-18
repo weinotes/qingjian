@@ -21,18 +21,22 @@ export interface MemberFormValues {
   email: string;
   phone: string;
   memberTypeId: string;
+  branchId: string;
   status: "active" | "expired" | "suspended" | "resigned";
   validFrom: string;
   validUntil: string;
   remark: string;
+  accountEmail: string | null;
 }
 
 export function MemberForm({
   member,
   memberTypes,
+  branches = [],
 }: {
   member: MemberFormValues;
   memberTypes: { id: string; name: string }[];
+  branches?: { id: string; name: string; isActive: boolean }[];
 }) {
   const [state, formAction, pending] = useActionState(saveMember, initialActionState);
 
@@ -61,6 +65,22 @@ export function MemberForm({
                 {type.name}
               </option>
             ))}
+          </select>
+        </div>
+        <div>
+          <label className={labelClass} htmlFor="branchId">
+            所属分支机构（可选）
+          </label>
+          <select id="branchId" name="branchId" defaultValue={member.branchId} className={inputClass}>
+            <option value="">未分配</option>
+            {branches
+              .filter((item) => item.isActive || item.id === member.branchId)
+              .map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                  {item.isActive ? "" : "（已停用）"}
+                </option>
+              ))}
           </select>
         </div>
         <div>
@@ -151,6 +171,28 @@ export function MemberForm({
           className={textareaClass}
         />
       </div>
+
+      {member.accountEmail ? (
+        <p className="rounded-xl bg-bamboo/10 px-4 py-2.5 text-xs text-ink/70">
+          已绑定登录账号：{member.accountEmail}
+        </p>
+      ) : (
+        <div>
+          <label className={labelClass} htmlFor="bindUserEmail">
+            绑定登录账号邮箱（可选）
+          </label>
+          <input
+            id="bindUserEmail"
+            name="bindUserEmail"
+            type="email"
+            className={inputClass}
+            placeholder="该会员已注册的账号邮箱"
+          />
+          <p className="mt-1 text-xs text-ink/50">
+            批量导入的存量会员没有登录账号，无法自助续费。待其注册账号后，在此填写注册邮箱即可建立关联。
+          </p>
+        </div>
+      )}
 
       {state.error ? (
         <p className="rounded-xl bg-cinnabar/10 px-4 py-2.5 text-sm text-cinnabar" role="alert">

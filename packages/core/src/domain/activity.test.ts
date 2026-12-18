@@ -66,9 +66,9 @@ describe("activity registration form schema", () => {
   it("normalizes custom fields and select options", () => {
     const result = validateActivityRegistrationFields({
       fields: [
-        { key: "Name", label: " 姓名 ", type: "text", required: true },
+        { key: "name", label: " 姓名 ", type: "text", required: true },
         {
-          key: "meal",
+          key: "mealType",
           label: "用餐",
           type: "select",
           required: false,
@@ -79,7 +79,7 @@ describe("activity registration form schema", () => {
     expect(result.error).toBeUndefined();
     expect(result.fields).toEqual([
       { key: "name", label: "姓名", type: "text", required: true },
-      { key: "meal", label: "用餐", type: "select", required: false, options: ["素食", "普通餐"] },
+      { key: "mealType", label: "用餐", type: "select", required: false, options: ["素食", "普通餐"] },
     ]);
   });
 

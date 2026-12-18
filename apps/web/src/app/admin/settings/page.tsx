@@ -4,6 +4,7 @@ import { SiteSettingsForm } from "@/components/admin/site-settings-form";
 import { requireAdmin } from "@/lib/session";
 import {
   getBankTransferSettings,
+  getDirectorySettings,
   getOrgPresetOptions,
   getSeoSettings,
   getSiteConfig,
@@ -15,10 +16,11 @@ export const metadata: Metadata = { title: "系统设置 · 青简管理后台" 
 
 export default async function AdminSettingsPage() {
   await requireAdmin("settings.manage");
-  const [site, seo, bankTransfer] = await Promise.all([
+  const [site, seo, bankTransfer, directory] = await Promise.all([
     getSiteConfig(),
     getSeoSettings(),
     getBankTransferSettings(),
+    getDirectorySettings(),
   ]);
   const presets = getOrgPresetOptions();
   const smtpConfigured = Boolean(process.env.SMTP_HOST?.trim());
@@ -40,6 +42,7 @@ export default async function AdminSettingsPage() {
           bankTransfer={bankTransfer}
           presets={presets}
           smtpConfigured={smtpConfigured}
+          directoryEnabled={directory.enabled}
         />
       </div>
     </div>

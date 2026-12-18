@@ -1,4 +1,4 @@
-import { asc, desc, eq, ilike, member, memberType, or, serializeCsv } from "@qingjian/core";
+import { asc, branch, desc, eq, ilike, member, memberType, or, serializeCsv } from "@qingjian/core";
 
 import { getDb } from "@/lib/db";
 import { can } from "@qingjian/core";
@@ -27,6 +27,7 @@ export async function GET(request: Request) {
       memberNo: member.memberNo,
       name: member.name,
       typeName: memberType.name,
+      branchName: branch.name,
       status: member.status,
       organization: member.organization,
       title: member.title,
@@ -40,7 +41,8 @@ export async function GET(request: Request) {
       createdAt: member.createdAt,
     })
     .from(member)
-    .leftJoin(memberType, eq(member.memberTypeId, memberType.id));
+    .leftJoin(memberType, eq(member.memberTypeId, memberType.id))
+    .leftJoin(branch, eq(member.branchId, branch.id));
 
   const rows = keyword
     ? await baseQuery
@@ -62,6 +64,7 @@ export async function GET(request: Request) {
       "会员编号",
       "姓名",
       "会员类型",
+      "所属分支机构",
       "状态",
       "工作单位",
       "职务",
@@ -80,6 +83,7 @@ export async function GET(request: Request) {
       row.memberNo ?? "",
       row.name,
       row.typeName ?? "",
+      row.branchName ?? "",
       statusLabels[row.status] ?? row.status,
       row.organization ?? "",
       row.title ?? "",

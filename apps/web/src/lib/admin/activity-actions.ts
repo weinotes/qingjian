@@ -14,6 +14,7 @@ import {
   eq,
   getActivityRegistrationFields,
   isValidSlug,
+  parseYuanToFen,
   sql,
   slugifyAscii,
   user,
@@ -21,6 +22,7 @@ import {
 } from "@qingjian/core";
 
 import type { ActionState } from "@/lib/admin/action-state";
+import { ensureActivityFeeOrder } from "@/lib/activity/fee";
 import { writeAudit } from "@/lib/audit";
 import { parseDateTimeLocal } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
@@ -52,6 +54,7 @@ const activitySchema = z.object({
   capacity: z.string().optional(),
   waitlistEnabled: z.boolean(),
   memberOnly: z.boolean(),
+  feeYuan: z.string().trim().optional(),
   status: z.enum(["draft", "published", "registration_closed", "finished", "cancelled"]),
   formSchema: z.string().optional(),
 });
@@ -77,6 +80,7 @@ export async function saveActivity(
     capacity: field(formData, "capacity"),
     waitlistEnabled: formData.get("waitlistEnabled") === "on",
     memberOnly: formData.get("memberOnly") === "on",
+    feeYuan: field(formData, "feeYuan"),
     status: field(formData, "status") || "draft",
     formSchema: field(formData, "formSchema"),
   });
@@ -115,6 +119,13 @@ export async function saveActivity(
       return { error: "人数上限应为正整数，不填表示不限" };
     }
     capacity = parsedCapacity;
+  }
+
+  let feeAmount = 0;
+  if ((data.feeYuan ?? "").trim().length > 0) {
+    const parsedFee = parseYuanToFen(data.feeYuan ?? "");
+    if (parsedFee === null) return { error: "报名费格式不正确（元，最多两位小数）" };
+    feeAmount = parsedFee;
   }
 
   const startAt = parseDateTimeLocal(data.startAt ?? "");
@@ -160,6 +171,7 @@ export async function saveActivity(
       capacity,
       waitlistEnabled: data.waitlistEnabled,
       memberOnly: data.memberOnly,
+      feeAmount,
       formSchema,
       status: data.status,
       createdBy: session.user.id,
@@ -177,7 +189,13 @@ export async function saveActivity(
       action: data.id ? "activity.update" : "activity.create",
       targetType: "activity",
       targetId: id,
-      diff: { title: data.title, slug, status: data.status, fieldCount: formSchema.fields.length },
+      diff: {
+        title: data.title,
+        slug,
+        status: data.status,
+        fieldCount: formSchema.fields.length,
+        feeAmount,
+      },
     });
   } catch {
     return { error: "保存失败，请稍后重试" };
@@ -222,7 +240,12 @@ export async function cancelRegistrationAction(formData: FormData): Promise<void
   const outcome = await db.transaction(async (tx) => {
     await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${activityId})::bigint)`);
     const actRows = await tx
-      .select({ id: activity.id, title: activity.title, slug: activity.slug })
+      .select({
+        id: activity.id,
+        title: activity.title,
+        slug: activity.slug,
+        feeAmount: activity.feeAmount,
+      })
       .from(activity)
       .where(eq(activity.id, activityId));
     const act = actRows[0];
@@ -288,20 +311,28 @@ export async function cancelRegistrationAction(formData: FormData): Promise<void
   }
 
   if (outcome.act && outcome.promoted) {
+    const feeOrder = await ensureActivityFeeOrder({
+      activityId: outcome.act.id,
+      title: outcome.act.title,
+      feeAmount: outcome.act.feeAmount,
+      userId: outcome.promoted.userId,
+    });
     await writeAudit({
       actorId: session.user.id,
       action: "activity.registration_promoted",
       targetType: "activity_registration",
       targetId: outcome.promoted.id,
-      diff: { activityId, promotedFrom: "waitlisted" },
+      diff: { activityId, promotedFrom: "waitlisted", feeOrderNo: feeOrder?.orderNo ?? null },
     });
     await notifyUser({
       userId: outcome.promoted.userId,
       email: outcome.promoted.email,
       type: "activity.registration",
       title: "活动候补已转为正式报名",
-      body: `「${outcome.act.title}」已有名额空出，您已从候补名单转为正式报名。`,
-      link: `/activities/${outcome.act.slug}`,
+      body: feeOrder
+        ? `「${outcome.act.title}」已有名额空出，您已从候补名单转为正式报名，需缴纳报名费 ¥${(feeOrder.amount / 100).toFixed(2)}，请前往会员中心完成缴费。`
+        : `「${outcome.act.title}」已有名额空出，您已从候补名单转为正式报名。`,
+      link: feeOrder ? `/member/orders/${feeOrder.id}` : `/activities/${outcome.act.slug}`,
     });
   }
 

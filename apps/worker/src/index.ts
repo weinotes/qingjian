@@ -6,18 +6,31 @@ import { parseServerEnv } from "@qingjian/config";
 import {
   addDays,
   and,
+  applyNotificationTemplate,
+  auditLog,
   createDb,
+  decideReconcileAction,
   eq,
   feeOrder,
   gte,
+  inArray,
   isNotNull,
   lt,
   lte,
   member,
   notification,
+  notificationTemplate,
+  payment,
+  paymentReconcileRun,
+  queryAlipayTrade,
+  queryWechatOrder,
+  resolveAlipayConfig,
+  resolveWechatPayConfig,
   sendEmailIfConfigured,
+  sendSmsIfConfigured,
   setting,
   user,
+  type ReconcileChannelState,
 } from "@qingjian/core";
 
 interface QueueDefinition {
@@ -41,6 +54,11 @@ const QUEUES = [
     name: "notifications.renewal",
     cron: "0 2 * * *",
     description: "Send renewal reminders 30 / 7 / 1 days before expiry",
+  },
+  {
+    name: "payments.reconcile",
+    cron: "30 3 * * *",
+    description: "Query online payment channels and recover/close/flag pending orders",
   },
 ] as const satisfies readonly QueueDefinition[];
 
@@ -114,13 +132,19 @@ async function main() {
       const profile = profileRows[0]?.value as { name?: string } | undefined;
       const orgName = profile?.name?.trim() || "青简";
       const base = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
+      const templateRows = await db
+        .select()
+        .from(notificationTemplate)
+        .where(eq(notificationTemplate.type, "renewal.reminder"));
+      const template = templateRows[0] ?? null;
 
       const rows = await db
         .select({
           id: member.id,
-          userId: member.userId,
+          userId: user.id,
           name: member.name,
           email: member.email,
+          phone: member.phone,
           validUntil: member.validUntil,
           userEmail: user.email,
         })
@@ -137,6 +161,7 @@ async function main() {
 
       let sent = 0;
       let skipped = 0;
+      let smsSent = 0;
       for (const row of rows) {
         const validUntil = row.validUntil;
         if (!validUntil) continue;
@@ -147,8 +172,12 @@ async function main() {
 
         const bucket = daysLeft <= 1 ? 1 : daysLeft <= 7 ? 7 : 30;
         const dedupeKey = `renewal:${row.id}:${validUntil}:${bucket}`;
-        const title = `会费续费提醒：会员有效期将于 ${validUntil} 到期`;
-        const body = `${row.name}，您的会员有效期将于 ${validUntil} 到期（剩余 ${Math.max(daysLeft, 0)} 天）。请及时登录会员中心续费，以免影响会员权益。`;
+        const applied = applyNotificationTemplate(template, {
+          title: `会费续费提醒：会员有效期将于 ${validUntil} 到期`,
+          body: `${row.name}，您的会员有效期将于 ${validUntil} 到期（剩余 ${Math.max(daysLeft, 0)} 天）。请及时登录会员中心续费，以免影响会员权益。`,
+        });
+        const title = applied.title;
+        const body = applied.body;
 
         const inserted = await db
           .insert(notification)
@@ -187,9 +216,214 @@ async function main() {
             );
           }
         }
+
+        if (row.phone) {
+          try {
+            if (
+              await sendSmsIfConfigured({
+                to: row.phone,
+                content: `【${orgName}】${title}`,
+              })
+            ) {
+              smsSent++;
+            }
+          } catch (error) {
+            console.error(
+              JSON.stringify({
+                event: "renewal_sms_failed",
+                memberId: row.id,
+                message: String(error),
+              }),
+            );
+          }
+        }
       }
 
-      return { examined: rows.length, sent, skipped };
+      return { examined: rows.length, sent, skipped, smsSent };
+    },
+    "payments.reconcile": async () => {
+      const startedAt = new Date();
+      const runId = randomUUID();
+      const summary = {
+        checked: 0,
+        recovered: 0,
+        closed: 0,
+        mismatches: [] as { orderNo?: string; channel: string; reason: string }[],
+      };
+      let errorNote: string | null = null;
+      try {
+        const wechatConfig = resolveWechatPayConfig(process.env);
+        const alipayConfig = resolveAlipayConfig(process.env);
+        if (!wechatConfig && !alipayConfig) {
+          errorNote = "未配置微信支付或支付宝，跳过对账";
+        } else {
+          const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+          const rows = await db
+            .select({
+              payment,
+              orderNo: feeOrder.orderNo,
+              orderAmount: feeOrder.amount,
+              orderStatus: feeOrder.status,
+              orderUserId: feeOrder.userId,
+              orderMemberId: feeOrder.memberId,
+              periodStart: feeOrder.periodStart,
+              periodEnd: feeOrder.periodEnd,
+            })
+            .from(payment)
+            .innerJoin(feeOrder, eq(payment.orderId, feeOrder.id))
+            .where(
+              and(
+                eq(payment.status, "created"),
+                inArray(payment.channel, ["wechat", "alipay"]),
+                gte(payment.createdAt, since),
+              ),
+            )
+            .limit(100);
+
+          for (const row of rows) {
+            const channel = row.payment.channel === "alipay" ? "alipay" : "wechat";
+            if (channel === "wechat" && !wechatConfig) continue;
+            if (channel === "alipay" && !alipayConfig) continue;
+            summary.checked++;
+
+            let channelState: ReconcileChannelState = "UNKNOWN";
+            let channelAmountFen: number | undefined;
+            let channelTradeNo: string | undefined;
+            if (channel === "wechat") {
+              const queryResult = await queryWechatOrder(wechatConfig!, row.orderNo);
+              if (!queryResult.ok) {
+                summary.mismatches.push({
+                  orderNo: row.orderNo,
+                  channel,
+                  reason: queryResult.error ?? "query_failed",
+                });
+                continue;
+              }
+              channelState = queryResult.state ?? "UNKNOWN";
+              channelAmountFen = queryResult.amountFen;
+              channelTradeNo = queryResult.transactionId;
+            } else {
+              const queryResult = await queryAlipayTrade(alipayConfig!, row.orderNo);
+              if (!queryResult.ok) {
+                summary.mismatches.push({
+                  orderNo: row.orderNo,
+                  channel,
+                  reason: queryResult.error ?? "query_failed",
+                });
+                continue;
+              }
+              channelState = queryResult.state ?? "UNKNOWN";
+              channelAmountFen = queryResult.amountFen;
+              channelTradeNo = queryResult.tradeNo;
+            }
+
+            const action = decideReconcileAction({
+              localStatus: row.orderStatus === "paid" ? "paid" : "pending",
+              channelState,
+              channelAmountFen,
+              orderAmountFen: row.orderAmount,
+            });
+            const now = new Date();
+            if (action === "recover") {
+              try {
+                await db.transaction(async (tx) => {
+                  await tx
+                    .update(payment)
+                    .set({
+                      status: "paid",
+                      paidAt: now,
+                      amount: row.orderAmount,
+                      ...(channelTradeNo ? { channelTradeNo } : {}),
+                      rawPayload: {
+                        reconciled: true,
+                        channelState,
+                        amountFen: channelAmountFen ?? null,
+                      },
+                      updatedAt: now,
+                    })
+                    .where(eq(payment.id, row.payment.id));
+                  await tx
+                    .update(feeOrder)
+                    .set({ status: "paid", paidAt: now, updatedAt: now })
+                    .where(eq(feeOrder.id, row.payment.orderId));
+                  if (row.orderMemberId) {
+                    await tx
+                      .update(member)
+                      .set({
+                        status: "active",
+                        validFrom: row.periodStart,
+                        validUntil: row.periodEnd,
+                        updatedAt: now,
+                      })
+                      .where(eq(member.id, row.orderMemberId));
+                  }
+                  await tx.insert(auditLog).values({
+                    id: randomUUID(),
+                    actorId: null,
+                    action: "fee_order.online_paid",
+                    targetType: "fee_order",
+                    targetId: row.payment.orderId,
+                    diff: { orderNo: row.orderNo, channel, autoReconciled: true },
+                  });
+                  await tx.insert(notification).values({
+                    id: randomUUID(),
+                    userId: row.orderUserId,
+                    type: "order.paid",
+                    title: "会费订单支付成功",
+                    body: `订单 ${row.orderNo} 已通过对账确认到账，订单状态已更新。`,
+                    link: "/member",
+                  });
+                });
+                summary.recovered++;
+              } catch (error) {
+                summary.mismatches.push({
+                  orderNo: row.orderNo,
+                  channel,
+                  reason: "recover_failed: " + String(error).slice(0, 120),
+                });
+              }
+            } else if (action === "close") {
+              await db
+                .update(payment)
+                .set({ status: "closed", updatedAt: now })
+                .where(eq(payment.id, row.payment.id));
+              summary.closed++;
+            } else if (action === "mismatch") {
+              summary.mismatches.push({
+                orderNo: row.orderNo,
+                channel,
+                reason: `amount mismatch: channel=${channelAmountFen ?? "?"} local=${row.orderAmount}`,
+              });
+            }
+          }
+        }
+      } catch (error) {
+        errorNote = error instanceof Error ? error.message : "reconcile failed";
+        console.error(JSON.stringify({ event: "reconcile_failed", message: String(error) }));
+      }
+
+      try {
+        await db.insert(paymentReconcileRun).values({
+          id: runId,
+          startedAt,
+          finishedAt: new Date(),
+          checked: summary.checked,
+          recovered: summary.recovered,
+          closed: summary.closed,
+          mismatches: summary.mismatches,
+          error: errorNote,
+        });
+      } catch (error) {
+        console.error(JSON.stringify({ event: "reconcile_run_log_failed", message: String(error) }));
+      }
+
+      return {
+        checked: summary.checked,
+        recovered: summary.recovered,
+        closed: summary.closed,
+        mismatches: summary.mismatches.length,
+        error: errorNote,
+      };
     },
   };
 

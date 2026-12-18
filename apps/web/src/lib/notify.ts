@@ -1,7 +1,10 @@
 import { randomUUID } from "node:crypto";
 
 import {
+  applyNotificationTemplate,
+  eq,
   notification,
+  notificationTemplate,
   sendEmailIfConfigured,
   type NotificationType,
 } from "@qingjian/core";
@@ -26,6 +29,20 @@ export interface NotifyUserInput {
  */
 export async function notifyUser(input: NotifyUserInput): Promise<boolean> {
   let created = false;
+  let title = input.title;
+  let body = input.body ?? "";
+  try {
+    const tplRows = await getDb()
+      .select()
+      .from(notificationTemplate)
+      .where(eq(notificationTemplate.type, input.type));
+    const applied = applyNotificationTemplate(tplRows[0], { title: input.title, body: input.body });
+    title = applied.title;
+    body = applied.body;
+  } catch (error) {
+    console.error("Load notification template failed", error);
+  }
+
   try {
     const rows = await getDb()
       .insert(notification)
@@ -33,8 +50,8 @@ export async function notifyUser(input: NotifyUserInput): Promise<boolean> {
         id: randomUUID(),
         userId: input.userId,
         type: input.type,
-        title: input.title,
-        body: input.body ?? "",
+        title,
+        body,
         link: input.link ?? null,
         dedupeKey: input.dedupeKey ?? null,
       })
@@ -49,13 +66,13 @@ export async function notifyUser(input: NotifyUserInput): Promise<boolean> {
   if (created && input.email) {
     const base = (process.env.PUBLIC_BASE_URL ?? "").replace(/\/+$/, "");
     const linkLine = input.link ? `查看详情：${base}${input.link}` : "";
-    const text = [input.title, input.body ?? "", linkLine]
+    const text = [title, body, linkLine]
       .filter((part) => part.length > 0)
       .join("\n\n");
     try {
       await sendEmailIfConfigured({
         to: input.email,
-        subject: input.emailSubject ?? input.title,
+        subject: input.emailSubject ?? title,
         text,
       });
     } catch (error) {

@@ -22,7 +22,7 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const ACTIVITY_MODES = ["offline", "online", "hybrid"] as const;
 export type ActivityMode = (typeof ACTIVITY_MODES)[number];
 
-export const ACTIVITY_FIELD_TYPES = [
+export const FORM_FIELD_TYPES = [
   "text",
   "textarea",
   "tel",
@@ -30,22 +30,26 @@ export const ACTIVITY_FIELD_TYPES = [
   "number",
   "select",
 ] as const;
-export type ActivityFieldType = (typeof ACTIVITY_FIELD_TYPES)[number];
+export type FormFieldType = (typeof FORM_FIELD_TYPES)[number];
 
-export interface ActivityRegistrationField {
+export interface FormField {
   key: string;
   label: string;
-  type: ActivityFieldType;
+  type: FormFieldType;
   required: boolean;
   options?: string[];
 }
 
-export interface ActivityRegistrationFormSchema {
-  fields: ActivityRegistrationField[];
+export interface FormSchema {
+  fields: FormField[];
 }
 
-export const ACTIVITY_STATUSES = [
-  "draft",
+export const ACTIVITY_FIELD_TYPES = FORM_FIELD_TYPES;
+export type ActivityFieldType = FormFieldType;
+export type ActivityRegistrationField = FormField;
+export type ActivityRegistrationFormSchema = FormSchema;
+
+export const ACTIVITY_STATUSES = [  "draft",
   "published",
   "registration_closed",
   "finished",
@@ -77,3 +81,20 @@ export const NOTIFICATION_TYPES = [
   "system",
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+export const CALL_FOR_PAPERS_STATUSES = ["draft", "open", "closed"] as const;
+export type CallForPapersStatus = (typeof CALL_FOR_PAPERS_STATUSES)[number];
+
+export const PAPER_SUBMISSION_STATUSES = [
+  "submitted",
+  "revision",
+  "accepted",
+  "rejected",
+] as const;
+export type PaperSubmissionStatus = (typeof PAPER_SUBMISSION_STATUSES)[number];
+
+export const PAPER_RECOMMENDATIONS = ["accept", "revise", "reject"] as const;
+export type PaperRecommendation = (typeof PAPER_RECOMMENDATIONS)[number];
+
+export const ELECTION_STATUSES = ["draft", "voting", "closed"] as const;
+export type ElectionStatus = (typeof ELECTION_STATUSES)[number];

@@ -6,6 +6,7 @@ import { desc, page, post } from "@qingjian/core";
 import { deletePageAction } from "@/lib/admin/content-actions";
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
+import { getOrgTerm } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "单页管理 · 青简管理后台" 
 
 export default async function AdminPagesPage() {
   await requireAdmin("content.manage");
+  const orgTerm = await getOrgTerm();
   const rows = await getDb().select().from(page).orderBy(desc(page.updatedAt));
 
   return (
@@ -21,7 +23,7 @@ export default async function AdminPagesPage() {
         <div>
           <h1 className="font-serif-cn text-2xl font-bold">单页</h1>
           <p className="mt-1 text-sm text-ink/60">
-            用于学会简介、章程、理事会名单、联系方式等固定页面，共 {rows.length} 个。
+            用于{orgTerm}简介、章程、理事会名单、联系方式等固定页面，共 {rows.length} 个。
           </p>
         </div>
         <Link
@@ -34,7 +36,7 @@ export default async function AdminPagesPage() {
 
       {rows.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-ink/20 bg-white/40 p-10 text-center text-sm text-ink/60">
-          还没有单页。建议先创建「学会章程」「学会简介」「联系方式」。
+          还没有单页。建议先创建「{orgTerm}章程」「{orgTerm}简介」「联系方式」。
         </div>
       ) : (
         <ul className="mt-6 space-y-3">

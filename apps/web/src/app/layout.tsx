@@ -3,6 +3,7 @@ import type { CSSProperties, ReactNode } from "react";
 
 import { getOrgPreset } from "@qingjian/core";
 
+import { ServiceWorkerRegister } from "@/components/sw-register";
 import { getSeoSettings, getSiteConfig } from "@/lib/site";
 
 import "./globals.css";
@@ -62,6 +63,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         style={accentStyle}
       >
         {children}
+        <ServiceWorkerRegister />
       </body>
     </html>
   );

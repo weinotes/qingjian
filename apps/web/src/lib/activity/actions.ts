@@ -6,9 +6,11 @@ import { redirect } from "next/navigation";
 import type { ActionState } from "@/lib/admin/action-state";
 import { writeAudit } from "@/lib/audit";
 import { notifyUser } from "@/lib/notify";
+import { emitWebhook } from "@/lib/webhooks";
 import { requireUser } from "@/lib/session";
 
 import { readActivityFormValues, registerActivityForUser } from "./registration-service";
+import { ensureActivityFeeOrder } from "./fee";
 
 function field(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -37,6 +39,16 @@ export async function registerActivity(
   if (!result.ok) return { error: result.message };
 
   const { activity: act, status: decision, formData: formDataSnapshot } = result;
+  const feeOrder =
+    decision === "confirmed"
+      ? await ensureActivityFeeOrder({
+          activityId: act.id,
+          title: act.title,
+          feeAmount: act.feeAmount,
+          userId: user.id,
+        })
+      : null;
+
   await writeAudit({
     actorId: user.id,
     action: "activity.registration_created",
@@ -46,6 +58,7 @@ export async function registerActivity(
       status: decision,
       name: formDataSnapshot.name ?? result.targetUser.name,
       mode: "public",
+      feeOrderNo: feeOrder?.orderNo ?? null,
     },
   });
 
@@ -53,16 +66,29 @@ export async function registerActivity(
     userId: user.id,
     email: result.targetUser.email,
     type: "activity.registration",
-    title: decision === "confirmed" ? "活动报名成功" : "活动已进入候补名单",
+    title:
+      decision === "confirmed"
+        ? feeOrder
+          ? "活动报名已提交，请完成缴费"
+          : "活动报名成功"
+        : "活动已进入候补名单",
     body:
       decision === "confirmed"
-        ? `您已成功报名「${act.title}」。请留意活动时间与地点安排。`
+        ? feeOrder
+          ? `您已报名「${act.title}」，需要缴纳报名费 ¥${(feeOrder.amount / 100).toFixed(2)}。请前往会员中心完成缴费，缴费确认后名额方为保留。`
+          : `您已成功报名「${act.title}」。请留意活动时间与地点安排。`
         : `「${act.title}」名额已满，您已进入候补名单，如有名额空出将按报名顺序递补。`,
-    link: `/activities/${act.slug}`,
+    link: feeOrder ? `/member/orders/${feeOrder.id}` : `/activities/${act.slug}`,
+  });
+  await emitWebhook("activity.registration", {
+    activityId: act.id,
+    activitySlug: act.slug,
+    status: decision,
+    userId: user.id,
   });
 
   revalidatePath(`/activities/${act.slug}`);
   revalidatePath(`/admin/activities/${act.id}/registrations`);
   revalidatePath("/member");
-  redirect(`/activities/${act.slug}?registered=${decision}`);
+  redirect(feeOrder ? `/member/orders/${feeOrder.id}?created=event` : `/activities/${act.slug}?registered=${decision}`);
 }

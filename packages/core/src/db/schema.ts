@@ -15,6 +15,10 @@ import {
 
 import type {
   ActivityMode,
+  CallForPapersStatus,
+  ElectionStatus,
+  PaperRecommendation,
+  PaperSubmissionStatus,
   ActivityRegistrationFormSchema,
   ActivityStatus,
   ApplicationStatus,
@@ -157,14 +161,15 @@ export const member = pgTable(
   "member",
   {
     id: text("id").primaryKey(),
+    // Legacy roster members are imported before they own a login account.
     userId: text("user_id")
-      .notNull()
       .unique()
       .references(() => user.id, { onDelete: "cascade" }),
     memberNo: text("member_no").unique(),
     memberTypeId: text("member_type_id")
       .notNull()
       .references(() => memberType.id, { onDelete: "restrict" }),
+    branchId: text("branch_id").references(() => branch.id, { onDelete: "set null" }),
     name: text("name").notNull(),
     organization: text("organization"),
     title: text("title"),
@@ -181,6 +186,7 @@ export const member = pgTable(
   },
   (t) => [
     index("member_status_idx").on(t.status),
+    index("member_branch_idx").on(t.branchId),
     index("member_valid_until_idx").on(t.validUntil),
     check("member_status_check", sql`${t.status} in ('active','expired','suspended','resigned')`),
   ],
@@ -194,12 +200,11 @@ export const feeOrder = pgTable(
     id: text("id").primaryKey(),
     orderNo: text("order_no").notNull().unique(),
     memberId: text("member_id").references(() => member.id, { onDelete: "set null" }),
+    activityId: text("activity_id").references(() => activity.id, { onDelete: "set null" }),
     userId: text("user_id")
       .notNull()
       .references(() => user.id, { onDelete: "restrict" }),
-    memberTypeId: text("member_type_id")
-      .notNull()
-      .references(() => memberType.id, { onDelete: "restrict" }),
+    memberTypeId: text("member_type_id").references(() => memberType.id, { onDelete: "restrict" }),
     purpose: text("purpose").$type<OrderPurpose>().notNull(),
     periodStart: date("period_start", { mode: "string" }),
     periodEnd: date("period_end", { mode: "string" }),
@@ -215,6 +220,7 @@ export const feeOrder = pgTable(
   },
   (t) => [
     index("fee_order_user_idx").on(t.userId),
+    index("fee_order_activity_idx").on(t.activityId),
     index("fee_order_status_idx").on(t.status),
     check("fee_order_purpose_check", sql`${t.purpose} in ('admission','renewal','event')`),
     check(
@@ -236,6 +242,30 @@ export const media = pgTable("media", {
   createdAt: createdAt(),
   updatedAt: updatedAt(),
 });
+
+export const memberAttachment = pgTable(
+  "member_attachment",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    applicationId: text("application_id").references(() => membershipApplication.id, {
+      onDelete: "cascade",
+    }),
+    memberId: text("member_id").references(() => member.id, { onDelete: "cascade" }),
+    mediaId: text("media_id")
+      .notNull()
+      .references(() => media.id, { onDelete: "cascade" }),
+    label: text("label"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("member_attachment_user_idx").on(t.userId),
+    index("member_attachment_application_idx").on(t.applicationId),
+    index("member_attachment_member_idx").on(t.memberId),
+  ],
+);
 
 export const payment = pgTable(
   "payment",
@@ -474,5 +504,233 @@ export const auditLog = pgTable("audit_log", {
   targetId: text("target_id"),
   diff: jsonb("diff"),
   ip: text("ip"),
+  createdAt: createdAt(),
+});
+
+// --- Call for papers & submissions -----------------------------------------------
+
+export const callForPapers = pgTable(
+  "call_for_papers",
+  {
+    id: text("id").primaryKey(),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    summary: text("summary"),
+    content: text("content").notNull().default(""),
+    opensAt: timestamp("opens_at", { withTimezone: true, mode: "date" }),
+    closesAt: timestamp("closes_at", { withTimezone: true, mode: "date" }),
+    status: text("status").$type<CallForPapersStatus>().notNull().default("draft"),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("call_for_papers_status_idx").on(t.status),
+    check("call_for_papers_status_check", sql`${t.status} in ('draft','open','closed')`),
+  ],
+);
+
+export const paperSubmission = pgTable(
+  "paper_submission",
+  {
+    id: text("id").primaryKey(),
+    callId: text("call_id")
+      .notNull()
+      .references(() => callForPapers.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    title: text("title").notNull(),
+    content: text("content").notNull().default(""),
+    attachmentMediaId: text("attachment_media_id").references(() => media.id, { onDelete: "set null" }),
+    status: text("status").$type<PaperSubmissionStatus>().notNull().default("submitted"),
+    reviewNote: text("review_note"),
+    reviewerId: text("reviewer_id").references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    uniqueIndex("paper_submission_call_user_uq").on(t.callId, t.userId),
+    index("paper_submission_call_idx").on(t.callId),
+    check(
+      "paper_submission_status_check",
+      sql`${t.status} in ('submitted','revision','accepted','rejected')`,
+    ),
+  ],
+);
+
+export const paperReview = pgTable(
+  "paper_review",
+  {
+    id: text("id").primaryKey(),
+    submissionId: text("submission_id")
+      .notNull()
+      .references(() => paperSubmission.id, { onDelete: "cascade" }),
+    reviewerId: text("reviewer_id").references(() => user.id, { onDelete: "set null" }),
+    recommendation: text("recommendation").$type<PaperRecommendation>().notNull(),
+    comment: text("comment"),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("paper_review_submission_idx").on(t.submissionId),
+    check("paper_review_recommendation_check", sql`${t.recommendation} in ('accept','revise','reject')`),
+  ],
+);
+
+// --- Donations & sponsorships -----------------------------------------------------
+
+export const donation = pgTable(
+  "donation",
+  {
+    id: text("id").primaryKey(),
+    donorName: text("donor_name").notNull(),
+    amount: integer("amount").notNull(),
+    purpose: text("purpose"),
+    method: text("method").notNull().default("bank_transfer"),
+    receivedAt: date("received_at", { mode: "string" }),
+    note: text("note"),
+    recordedBy: text("recorded_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    index("donation_received_idx").on(t.receivedAt),
+    check("donation_method_check", sql`${t.method} in ('bank_transfer','cash','other')`),
+  ],
+);
+
+// --- Branches / committees -------------------------------------------------------
+
+export const branch = pgTable(
+  "branch",
+  {
+    id: text("id").primaryKey(),
+    name: text("name").notNull(),
+    slug: text("slug").notNull().unique(),
+    description: text("description"),
+    isActive: boolean("is_active").notNull().default(true),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("branch_sort_idx").on(t.sortOrder, t.name)],
+);
+
+// --- Elections & voting -----------------------------------------------------------
+
+export const election = pgTable(
+  "election",
+  {
+    id: text("id").primaryKey(),
+    slug: text("slug").notNull().unique(),
+    title: text("title").notNull(),
+    description: text("description").notNull().default(""),
+    status: text("status").$type<ElectionStatus>().notNull().default("draft"),
+    opensAt: timestamp("opens_at", { withTimezone: true, mode: "date" }),
+    closesAt: timestamp("closes_at", { withTimezone: true, mode: "date" }),
+    maxChoices: integer("max_choices").notNull().default(1),
+    resultsPublished: boolean("results_published").notNull().default(false),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("election_status_idx").on(t.status),
+    check("election_status_check", sql`${t.status} in ('draft','voting','closed')`),
+    check("election_max_choices_check", sql`${t.maxChoices} >= 1 and ${t.maxChoices} <= 50`),
+  ],
+);
+
+export const electionCandidate = pgTable(
+  "election_candidate",
+  {
+    id: text("id").primaryKey(),
+    electionId: text("election_id")
+      .notNull()
+      .references(() => election.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    position: text("position"),
+    bio: text("bio"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("election_candidate_election_idx").on(t.electionId)],
+);
+
+export const electionVote = pgTable(
+  "election_vote",
+  {
+    id: text("id").primaryKey(),
+    electionId: text("election_id")
+      .notNull()
+      .references(() => election.id, { onDelete: "cascade" }),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    candidateId: text("candidate_id")
+      .notNull()
+      .references(() => electionCandidate.id, { onDelete: "cascade" }),
+    createdAt: createdAt(),
+  },
+  (t) => [
+    uniqueIndex("election_vote_election_user_candidate_uq").on(
+      t.electionId,
+      t.userId,
+      t.candidateId,
+    ),
+    index("election_vote_election_idx").on(t.electionId),
+  ],
+);
+
+// --- Notification templates & webhooks -------------------------------------------
+
+export const notificationTemplate = pgTable("notification_template", {
+  type: text("type").primaryKey(),
+  titleTemplate: text("title_template").notNull().default(""),
+  bodyTemplate: text("body_template").notNull().default(""),
+  updatedBy: text("updated_by").references(() => user.id, { onDelete: "set null" }),
+  updatedAt: updatedAt(),
+});
+
+export const webhookEndpoint = pgTable("webhook_endpoint", {
+  id: text("id").primaryKey(),
+  url: text("url").notNull(),
+  secret: text("secret").notNull(),
+  events: jsonb("events").$type<string[]>().notNull().default([]),
+  isActive: boolean("is_active").notNull().default(true),
+  createdAt: createdAt(),
+  updatedAt: updatedAt(),
+});
+
+export const webhookDelivery = pgTable(
+  "webhook_delivery",
+  {
+    id: text("id").primaryKey(),
+    endpointId: text("endpoint_id")
+      .notNull()
+      .references(() => webhookEndpoint.id, { onDelete: "cascade" }),
+    event: text("event").notNull(),
+    status: text("status").notNull(),
+    statusCode: integer("status_code"),
+    error: text("error"),
+    createdAt: createdAt(),
+  },
+  (t) => [index("webhook_delivery_endpoint_idx").on(t.endpointId, t.createdAt)],
+);
+
+// --- Reconciliation runs ----------------------------------------------------------
+
+export const paymentReconcileRun = pgTable("payment_reconcile_run", {
+  id: text("id").primaryKey(),
+  startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
+  checked: integer("checked").notNull().default(0),
+  recovered: integer("recovered").notNull().default(0),
+  closed: integer("closed").notNull().default(0),
+  mismatches: jsonb("mismatches")
+    .$type<{ orderNo?: string; channel: string; reason: string }[]>()
+    .notNull()
+    .default([]),
+  error: text("error"),
   createdAt: createdAt(),
 });

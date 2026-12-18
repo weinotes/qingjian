@@ -9,6 +9,7 @@ export const CAPABILITIES = [
   "members.export",
   "payments.confirm_offline",
   "payments.refund",
+  "invoices.manage",
   "orders.view",
   "activities.manage",
   "content.manage",
@@ -33,7 +34,13 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Capability[]> = {
     "media.manage",
     "notifications.send",
   ],
-  finance: ["members.export", "payments.confirm_offline", "payments.refund", "orders.view"],
+  finance: [
+    "members.export",
+    "payments.confirm_offline",
+    "payments.refund",
+    "invoices.manage",
+    "orders.view",
+  ],
   editor: ["content.manage", "media.manage"],
 };
 

@@ -26,12 +26,14 @@ export function SiteSettingsForm({
   bankTransfer,
   presets,
   smtpConfigured,
+  directoryEnabled,
 }: {
   site: SiteConfig;
   seo: SeoDefaults;
   bankTransfer: BankTransferSettings;
   presets: OrgPresetOption[];
   smtpConfigured: boolean;
+  directoryEnabled: boolean;
 }) {
   const [state, formAction, pending] = useActionState(saveSiteSettings, initialState);
   const [type, setType] = useState<OrgType>(site.type);
@@ -335,6 +337,26 @@ export function SiteSettingsForm({
             当前仅发送站内通知。请在部署环境设置 SMTP_HOST、SMTP_PORT、SMTP_USER、SMTP_PASSWORD 与 SMTP_FROM。
           </p>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-ink/10 bg-white/60 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="font-serif-cn text-base font-bold">公开会员名录</h2>
+            <p className="mt-1 text-xs leading-relaxed text-ink/55">
+              开启后在门户新增「会员名录」页面，仅展示有效会员的姓名、工作单位、职称与会员类型，不展示联系方式。默认关闭。
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm text-ink/80">
+            <input
+              type="checkbox"
+              name="directoryEnabled"
+              defaultChecked={directoryEnabled}
+              className="h-4 w-4 rounded border-ink/25 accent-bamboo"
+            />
+            开启公开名录
+          </label>
+        </div>
       </section>
 
       {state.error ? (

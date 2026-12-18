@@ -205,6 +205,11 @@ export default async function ActivityDetailPage({
 
         <section className="mt-8 rounded-2xl border border-ink/10 bg-white/60 p-6">
           <h2 className="font-serif-cn text-lg font-bold">报名</h2>
+          {act.feeAmount > 0 ? (
+            <p className="mt-2 rounded-xl bg-bamboo/10 px-3 py-2 text-xs text-bamboo">
+              本活动收取报名费 ¥{(act.feeAmount / 100).toFixed(2)}：提交报名后将生成缴费订单，请在订单页完成对公转账，财务核销后名额方为保留。
+            </p>
+          ) : null}
           {alreadyRegistered ? (
             <div className="mt-3 text-sm">
               <p className="font-medium text-bamboo">

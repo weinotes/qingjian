@@ -6,6 +6,7 @@ import { asc } from "@qingjian/core";
 import { deleteCategoryAction } from "@/lib/admin/content-actions";
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
+import { getOrgTerm } from "@/lib/site";
 import { category } from "@qingjian/core";
 
 export const dynamic = "force-dynamic";
@@ -14,6 +15,7 @@ export const metadata: Metadata = { title: "栏目管理 · 青简管理后台" 
 
 export default async function AdminCategoriesPage() {
   await requireAdmin("content.manage");
+  const orgTerm = await getOrgTerm();
   const rows = await getDb()
     .select()
     .from(category)
@@ -36,7 +38,7 @@ export default async function AdminCategoriesPage() {
 
       {rows.length === 0 ? (
         <div className="mt-8 rounded-2xl border border-dashed border-ink/20 bg-white/40 p-10 text-center text-sm text-ink/60">
-          还没有栏目。常见的栏目有：通知公告、学会动态、活动资讯。
+          还没有栏目。常见的栏目有：通知公告、{orgTerm}动态、活动资讯。
         </div>
       ) : (
         <ul className="mt-6 space-y-3">

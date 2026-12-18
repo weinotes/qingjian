@@ -1,12 +1,19 @@
 import { describe, expect, it } from "vitest";
 
-import { formatFenAsYuan, formatMemberNo, parseYuanToFen } from "./member";
+import { formatFenAsYuan, formatMemberNo, nextMemberNo, parseYuanToFen } from "./member";
 
 describe("member helpers", () => {
   it("formats member numbers", () => {
     expect(formatMemberNo(1, 2026)).toBe("QJ-2026-0001");
     expect(formatMemberNo(1234, 2027)).toBe("QJ-2027-1234");
     expect(() => formatMemberNo(0, 2026)).toThrow(RangeError);
+  });
+
+  it("derives the next number of the current year", () => {
+    expect(nextMemberNo([null, "QJ-2025-0030", "QJ-2026-0007", "custom-9"], 2026)).toBe(
+      "QJ-2026-0008",
+    );
+    expect(nextMemberNo([], 2026)).toBe("QJ-2026-0001");
   });
 
   it("parses yuan to fen safely", () => {

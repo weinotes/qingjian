@@ -8,16 +8,23 @@ import { z } from "zod";
 import {
   activity,
   activityRegistration,
+  and,
+  asc,
   buildFallbackSlug,
   eq,
+  getActivityRegistrationFields,
   isValidSlug,
+  sql,
   slugifyAscii,
+  user,
+  validateActivityRegistrationFields,
 } from "@qingjian/core";
 
 import type { ActionState } from "@/lib/admin/action-state";
 import { writeAudit } from "@/lib/audit";
 import { parseDateTimeLocal } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
+import { notifyUser } from "@/lib/notify";
 import { requireAdmin } from "@/lib/session";
 
 function field(formData: FormData, key: string): string {
@@ -46,6 +53,7 @@ const activitySchema = z.object({
   waitlistEnabled: z.boolean(),
   memberOnly: z.boolean(),
   status: z.enum(["draft", "published", "registration_closed", "finished", "cancelled"]),
+  formSchema: z.string().optional(),
 });
 
 export async function saveActivity(
@@ -70,9 +78,25 @@ export async function saveActivity(
     waitlistEnabled: formData.get("waitlistEnabled") === "on",
     memberOnly: formData.get("memberOnly") === "on",
     status: field(formData, "status") || "draft",
+    formSchema: field(formData, "formSchema"),
   });
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "输入有误" };
   const data = parsed.data;
+
+  let formSchema = { fields: getActivityRegistrationFields(undefined) };
+  if ((data.formSchema ?? "").trim()) {
+    let decoded: unknown;
+    try {
+      decoded = JSON.parse(data.formSchema ?? "");
+    } catch {
+      return { error: "报名表单配置格式无效" };
+    }
+    const validated = validateActivityRegistrationFields(decoded);
+    if (validated.error || !validated.fields) {
+      return { error: validated.error ?? "报名表单配置无效" };
+    }
+    formSchema = { fields: validated.fields };
+  }
 
   let slug: string;
   if ((data.slug ?? "").trim().length > 0) {
@@ -136,6 +160,7 @@ export async function saveActivity(
       capacity,
       waitlistEnabled: data.waitlistEnabled,
       memberOnly: data.memberOnly,
+      formSchema,
       status: data.status,
       createdBy: session.user.id,
       updatedAt: new Date(),
@@ -152,7 +177,7 @@ export async function saveActivity(
       action: data.id ? "activity.update" : "activity.create",
       targetType: "activity",
       targetId: id,
-      diff: { title: data.title, slug, status: data.status },
+      diff: { title: data.title, slug, status: data.status, fieldCount: formSchema.fields.length },
     });
   } catch {
     return { error: "保存失败，请稍后重试" };
@@ -193,16 +218,66 @@ export async function cancelRegistrationAction(formData: FormData): Promise<void
   const activityId = field(formData, "activityId");
   if (!registrationId || !activityId) redirect("/admin/activities");
   const db = getDb();
-  const rows = await db
-    .select()
-    .from(activityRegistration)
-    .where(eq(activityRegistration.id, registrationId));
-  const existing = rows[0];
-  if (existing) {
-    await db
+
+  const outcome = await db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${activityId})::bigint)`);
+    const actRows = await tx
+      .select({ id: activity.id, title: activity.title, slug: activity.slug })
+      .from(activity)
+      .where(eq(activity.id, activityId));
+    const act = actRows[0];
+    if (!act) return { act: null, existing: null, promoted: null };
+
+    const rows = await tx
+      .select()
+      .from(activityRegistration)
+      .where(
+        and(
+          eq(activityRegistration.id, registrationId),
+          eq(activityRegistration.activityId, activityId),
+        ),
+      );
+    const existing = rows[0];
+    if (!existing || existing.status === "cancelled") {
+      return { act, existing: existing ?? null, promoted: null };
+    }
+
+    await tx
       .update(activityRegistration)
       .set({ status: "cancelled", updatedAt: new Date() })
       .where(eq(activityRegistration.id, registrationId));
+
+    let promoted: { id: string; userId: string; email: string } | null = null;
+    if (existing.status === "confirmed") {
+      const waitlist = await tx
+        .select({
+          id: activityRegistration.id,
+          userId: activityRegistration.userId,
+          email: user.email,
+        })
+        .from(activityRegistration)
+        .innerJoin(user, eq(activityRegistration.userId, user.id))
+        .where(
+          and(
+            eq(activityRegistration.activityId, activityId),
+            eq(activityRegistration.status, "waitlisted"),
+          ),
+        )
+        .orderBy(asc(activityRegistration.createdAt), asc(activityRegistration.id))
+        .limit(1);
+      promoted = waitlist[0] ?? null;
+      if (promoted) {
+        await tx
+          .update(activityRegistration)
+          .set({ status: "confirmed", updatedAt: new Date() })
+          .where(eq(activityRegistration.id, promoted.id));
+      }
+    }
+
+    return { act, existing, promoted };
+  });
+
+  if (outcome.act && outcome.existing) {
     await writeAudit({
       actorId: session.user.id,
       action: "activity.registration_cancelled",
@@ -211,8 +286,27 @@ export async function cancelRegistrationAction(formData: FormData): Promise<void
       diff: { activityId },
     });
   }
-  const actRows = await db.select({ slug: activity.slug }).from(activity).where(eq(activity.id, activityId));
+
+  if (outcome.act && outcome.promoted) {
+    await writeAudit({
+      actorId: session.user.id,
+      action: "activity.registration_promoted",
+      targetType: "activity_registration",
+      targetId: outcome.promoted.id,
+      diff: { activityId, promotedFrom: "waitlisted" },
+    });
+    await notifyUser({
+      userId: outcome.promoted.userId,
+      email: outcome.promoted.email,
+      type: "activity.registration",
+      title: "活动候补已转为正式报名",
+      body: `「${outcome.act.title}」已有名额空出，您已从候补名单转为正式报名。`,
+      link: `/activities/${outcome.act.slug}`,
+    });
+  }
+
   revalidatePath(`/admin/activities/${activityId}/registrations`);
-  if (actRows[0]) revalidatePath(`/activities/${actRows[0].slug}`);
+  revalidatePath("/member");
+  if (outcome.act) revalidatePath(`/activities/${outcome.act.slug}`);
   redirect(`/admin/activities/${activityId}/registrations`);
 }

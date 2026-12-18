@@ -1,0 +1,1 @@
+ALTER TABLE "activity" ADD COLUMN "form_schema" jsonb DEFAULT '{"fields":[]}'::jsonb NOT NULL;

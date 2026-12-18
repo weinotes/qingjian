@@ -29,6 +29,7 @@ const actionLabels: Record<string, string> = {
   "activity.update": "更新活动",
   "activity.delete": "删除活动",
   "activity.registration_created": "活动报名",
+  "activity.registration_promoted": "候补转为正式报名",
   "activity.registration_cancelled": "取消活动报名",
   "post.delete": "删除文章",
   "category.delete": "删除栏目",

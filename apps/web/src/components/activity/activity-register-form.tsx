@@ -2,6 +2,8 @@
 
 import { useActionState } from "react";
 
+import type { ActivityRegistrationField } from "@qingjian/core";
+
 import { initialActionState } from "@/lib/admin/action-state";
 import { registerActivity } from "@/lib/activity/actions";
 
@@ -13,10 +15,12 @@ const labelClass = "block text-sm font-medium text-ink/80";
 
 export function ActivityRegisterForm({
   activityId,
+  fields,
   defaults,
 }: {
   activityId: string;
-  defaults: { name: string; phone: string; organization: string };
+  fields: ActivityRegistrationField[];
+  defaults: Record<string, string>;
 }) {
   const [state, formAction, pending] = useActionState(registerActivity, initialActionState);
 
@@ -24,41 +28,69 @@ export function ActivityRegisterForm({
     <form action={formAction} className="space-y-4">
       <input type="hidden" name="activityId" value={activityId} />
       <div className="grid gap-4 sm:grid-cols-2">
-        <div>
-          <label className={labelClass} htmlFor="name">
-            姓名
-          </label>
-          <input id="name" name="name" required defaultValue={defaults.name} className={inputClass} />
-        </div>
-        <div>
-          <label className={labelClass} htmlFor="phone">
-            联系电话
-          </label>
-          <input
-            id="phone"
-            name="phone"
-            inputMode="tel"
-            defaultValue={defaults.phone}
-            className={inputClass}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <label className={labelClass} htmlFor="organization">
-            工作单位
-          </label>
-          <input
-            id="organization"
-            name="organization"
-            defaultValue={defaults.organization}
-            className={inputClass}
-          />
-        </div>
-      </div>
-      <div>
-        <label className={labelClass} htmlFor="remark">
-          备注（可选）
-        </label>
-        <textarea id="remark" name="remark" rows={2} className={textareaClass} />
+        {fields.map((field) => {
+          const id = `field-${field.key}`;
+          const name = `field_${field.key}`;
+          const defaultValue = defaults[field.key] ?? "";
+          const label = (
+            <label className={labelClass} htmlFor={id}>
+              {field.label}
+              {field.required ? <span className="ml-0.5 text-cinnabar">*</span> : null}
+            </label>
+          );
+
+          if (field.type === "textarea") {
+            return (
+              <div key={field.key} className="sm:col-span-2">
+                {label}
+                <textarea
+                  id={id}
+                  name={name}
+                  rows={2}
+                  required={field.required}
+                  defaultValue={defaultValue}
+                  className={textareaClass}
+                />
+              </div>
+            );
+          }
+          if (field.type === "select") {
+            return (
+              <div key={field.key}>
+                {label}
+                <select
+                  id={id}
+                  name={name}
+                  required={field.required}
+                  defaultValue={defaultValue}
+                  className={inputClass}
+                >
+                  <option value="">请选择</option>
+                  {(field.options ?? []).map((option) => (
+                    <option key={option} value={option}>
+                      {option}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            );
+          }
+
+          return (
+            <div key={field.key}>
+              {label}
+              <input
+                id={id}
+                name={name}
+                type={field.type === "text" ? "text" : field.type}
+                inputMode={field.type === "tel" ? "tel" : field.type === "number" ? "numeric" : undefined}
+                required={field.required}
+                defaultValue={defaultValue}
+                className={inputClass}
+              />
+            </div>
+          );
+        })}
       </div>
 
       {state.error ? (

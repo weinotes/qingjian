@@ -15,6 +15,13 @@
       "when": 1797608622957,
       "tag": "0001_fat_iron_man",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797609164828,
+      "tag": "0002_activity_registration_form",
+      "breakpoints": true
     }
   ]
 }

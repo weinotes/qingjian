@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { decideRegistrationStatus, isRegistrationWindowOpen } from "./activity";
+import {
+  DEFAULT_ACTIVITY_REGISTRATION_FIELDS,
+  decideRegistrationStatus,
+  getActivityRegistrationFields,
+  isRegistrationWindowOpen,
+  validateActivityRegistrationData,
+  validateActivityRegistrationFields,
+} from "./activity";
 
 describe("activity registration rules", () => {
   it("confirms until capacity is reached", () => {
@@ -45,5 +52,80 @@ describe("activity registration rules", () => {
         now,
       }),
     ).toBe(false);
+  });
+});
+
+describe("activity registration form schema", () => {
+  it("falls back to the standard fields for legacy or invalid schemas", () => {
+    expect(getActivityRegistrationFields({})).toEqual([...DEFAULT_ACTIVITY_REGISTRATION_FIELDS]);
+    expect(getActivityRegistrationFields({ fields: [{ key: "bad key" }] })).toEqual([
+      ...DEFAULT_ACTIVITY_REGISTRATION_FIELDS,
+    ]);
+  });
+
+  it("normalizes custom fields and select options", () => {
+    const result = validateActivityRegistrationFields({
+      fields: [
+        { key: "Name", label: " 姓名 ", type: "text", required: true },
+        {
+          key: "meal",
+          label: "用餐",
+          type: "select",
+          required: false,
+          options: [" 素食 ", "普通餐", "素食"],
+        },
+      ],
+    });
+    expect(result.error).toBeUndefined();
+    expect(result.fields).toEqual([
+      { key: "name", label: "姓名", type: "text", required: true },
+      { key: "meal", label: "用餐", type: "select", required: false, options: ["素食", "普通餐"] },
+    ]);
+  });
+
+  it("rejects duplicate or missing required field definitions", () => {
+    expect(
+      validateActivityRegistrationFields({
+        fields: [{ key: "organization", label: "单位", type: "text", required: false }],
+      }).error,
+    ).toContain("name");
+    expect(
+      validateActivityRegistrationFields({
+        fields: [
+          { key: "name", label: "姓名", type: "text", required: true },
+          { key: "name", label: "别名", type: "text", required: false },
+        ],
+      }).error,
+    ).toContain("重复");
+  });
+
+  it("validates registration values by configured field type", () => {
+    const fields = [
+      { key: "name", label: "姓名", type: "text" as const, required: true },
+      { key: "email", label: "邮箱", type: "email" as const, required: false },
+      {
+        key: "meal",
+        label: "用餐",
+        type: "select" as const,
+        required: true,
+        options: ["素食", "普通餐"],
+      },
+    ];
+    expect(validateActivityRegistrationData(fields, { name: "", meal: "素食" }).error).toContain(
+      "姓名",
+    );
+    expect(
+      validateActivityRegistrationData(fields, { name: "张三", email: "bad", meal: "素食" }).error,
+    ).toContain("邮箱");
+    expect(
+      validateActivityRegistrationData(fields, { name: "张三", email: "", meal: "其他" }).error,
+    ).toContain("选项");
+    expect(
+      validateActivityRegistrationData(fields, {
+        name: " 张三 ",
+        email: "zhangsan@example.org",
+        meal: "素食",
+      }).data,
+    ).toEqual({ name: "张三", email: "zhangsan@example.org", meal: "素食" });
   });
 });

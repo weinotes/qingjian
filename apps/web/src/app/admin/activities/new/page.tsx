@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 
+import { DEFAULT_ACTIVITY_REGISTRATION_FIELDS } from "@qingjian/core";
+
 import { ActivityForm } from "@/components/admin/activity-form";
 import { getMediaOptions } from "@/lib/media-options";
 import { requireAdmin } from "@/lib/session";
@@ -13,7 +15,10 @@ export default async function NewActivityPage() {
     <div className="max-w-3xl">
       <h1 className="font-serif-cn text-2xl font-bold">新建活动</h1>
       <div className="mt-6 rounded-2xl border border-ink/10 bg-white/60 p-6">
-        <ActivityForm media={media} />
+        <ActivityForm
+          media={media}
+          initialFields={DEFAULT_ACTIVITY_REGISTRATION_FIELDS.map((field) => ({ ...field }))}
+        />
       </div>
     </div>
   );

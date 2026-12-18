@@ -1,4 +1,11 @@
-import { activity, activityRegistration, eq, serializeCsv, user } from "@qingjian/core";
+import {
+  activity,
+  activityRegistration,
+  eq,
+  getActivityRegistrationFields,
+  serializeCsv,
+  user,
+} from "@qingjian/core";
 
 import { getDb } from "@/lib/db";
 import { getRolesForUser, getSessionUser } from "@/lib/session";
@@ -28,14 +35,14 @@ export async function GET(
     .leftJoin(user, eq(activityRegistration.userId, user.id))
     .where(eq(activityRegistration.activityId, id));
 
-  const rowsToExport = [["姓名", "联系电话", "工作单位", "备注", "状态", "账号邮箱", "报名时间"]];
+  const fields = getActivityRegistrationFields(act.formSchema);
+  const rowsToExport = [
+    [...fields.map((field) => field.label), "状态", "账号邮箱", "报名时间"],
+  ];
   for (const { registration, userEmail } of rows) {
     const form = (registration.formData ?? {}) as Record<string, string | undefined>;
     rowsToExport.push([
-      form.name ?? "",
-      form.phone ?? "",
-      form.organization ?? "",
-      form.remark ?? "",
+      ...fields.map((field) => form[field.key] ?? ""),
       registration.status,
       userEmail ?? "",
       registration.createdAt.toISOString(),

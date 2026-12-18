@@ -22,6 +22,28 @@ export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 export const ACTIVITY_MODES = ["offline", "online", "hybrid"] as const;
 export type ActivityMode = (typeof ACTIVITY_MODES)[number];
 
+export const ACTIVITY_FIELD_TYPES = [
+  "text",
+  "textarea",
+  "tel",
+  "email",
+  "number",
+  "select",
+] as const;
+export type ActivityFieldType = (typeof ACTIVITY_FIELD_TYPES)[number];
+
+export interface ActivityRegistrationField {
+  key: string;
+  label: string;
+  type: ActivityFieldType;
+  required: boolean;
+  options?: string[];
+}
+
+export interface ActivityRegistrationFormSchema {
+  fields: ActivityRegistrationField[];
+}
+
 export const ACTIVITY_STATUSES = [
   "draft",
   "published",

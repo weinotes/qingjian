@@ -15,6 +15,7 @@ import {
 
 import type {
   ActivityMode,
+  ActivityRegistrationFormSchema,
   ActivityStatus,
   ApplicationStatus,
   InvoiceStatus,
@@ -327,6 +328,10 @@ export const activity = pgTable(
     capacity: integer("capacity"),
     waitlistEnabled: boolean("waitlist_enabled").notNull().default(false),
     memberOnly: boolean("member_only").notNull().default(false),
+    formSchema: jsonb("form_schema")
+      .$type<ActivityRegistrationFormSchema>()
+      .notNull()
+      .default({ fields: [] }),
     feeAmount: integer("fee_amount").notNull().default(0),
     status: text("status").$type<ActivityStatus>().notNull().default("draft"),
     createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),

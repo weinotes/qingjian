@@ -8,6 +8,7 @@ import {
   inArray,
   activity,
   activityRegistration,
+  getActivityRegistrationFields,
   isRegistrationWindowOpen,
   media,
   member,
@@ -120,6 +121,7 @@ export default async function ActivityDetailPage({
       memberRecord.validUntil >= todayShanghai(),
   );
   const alreadyRegistered = existing && existing.status !== "cancelled" ? existing : null;
+  const registrationFields = getActivityRegistrationFields(act.formSchema);
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
@@ -251,6 +253,7 @@ export default async function ActivityDetailPage({
             <div className="mt-4">
               <ActivityRegisterForm
                 activityId={act.id}
+                fields={registrationFields}
                 defaults={{
                   name: memberRecord?.name ?? user.name,
                   phone: memberRecord?.phone ?? "",

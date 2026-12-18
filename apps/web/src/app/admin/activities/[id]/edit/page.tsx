@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
-import { activity, eq } from "@qingjian/core";
+import { activity, eq, getActivityRegistrationFields } from "@qingjian/core";
 
 import { ActivityForm } from "@/components/admin/activity-form";
 import { toDateTimeLocalValue } from "@/lib/datetime";
@@ -46,6 +46,7 @@ export default async function EditActivityPage({ params }: { params: Promise<{ i
             waitlistEnabled: existing.waitlistEnabled,
             memberOnly: existing.memberOnly,
             status: existing.status,
+            fields: getActivityRegistrationFields(existing.formSchema),
           }}
         />
       </div>

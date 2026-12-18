@@ -26,7 +26,7 @@ interface QueueDefinition {
   description: string;
 }
 
-const QUEUES: readonly QueueDefinition[] = [
+const QUEUES = [
   {
     name: "orders.expire",
     cron: "*/15 * * * *",
@@ -42,20 +42,9 @@ const QUEUES: readonly QueueDefinition[] = [
     cron: "0 2 * * *",
     description: "Send renewal reminders 30 / 7 / 1 days before expiry",
   },
-  {
-    name: "payments.reconcile",
-    cron: "30 3 * * *",
-    description: "Actively query payment channels and reconcile daily statements",
-  },
-  {
-    name: "notifications.send",
-    description: "Deliver notifications through channel adapters (event driven)",
-  },
-  {
-    name: "exports.generate",
-    description: "Generate member rosters and registration exports (on demand)",
-  },
-];
+] as const satisfies readonly QueueDefinition[];
+
+type QueueName = (typeof QUEUES)[number]["name"];
 
 function todayShanghai(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
@@ -83,7 +72,7 @@ async function main() {
     }
   }
 
-  const handlers: Record<string, () => Promise<Record<string, unknown>>> = {
+  const handlers: Record<QueueName, () => Promise<Record<string, unknown>>> = {
     "orders.expire": async () => {
       const now = new Date();
       const rows = await db
@@ -208,21 +197,10 @@ async function main() {
     await boss.work(queue.name, async (jobs) => {
       for (const job of jobs) {
         const handler = handlers[queue.name];
-        if (handler) {
-          const result = await handler();
-          console.log(
-            JSON.stringify({ event: "job_done", queue: queue.name, jobId: job.id, result }),
-          );
-        } else {
-          console.log(
-            JSON.stringify({
-              event: "job_stub",
-              queue: queue.name,
-              jobId: job.id,
-              at: new Date().toISOString(),
-            }),
-          );
-        }
+        const result = await handler();
+        console.log(
+          JSON.stringify({ event: "job_done", queue: queue.name, jobId: job.id, result }),
+        );
       }
     });
   }

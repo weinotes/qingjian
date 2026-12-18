@@ -53,3 +53,24 @@ export function parseCsv(input: string): string[][] {
 
   return rows.filter((cells) => cells.some((cell) => cell.trim().length > 0));
 }
+
+export type CsvValue = string | number | null | undefined;
+
+function serializeCsvCell(value: CsvValue): string {
+  const text = String(value ?? "");
+  const spreadsheetSafe = /^[\t\r ]*[=+\-@]/.test(text) ? `'${text}` : text;
+  return `"${spreadsheetSafe.replace(/"/g, '""')}"`;
+}
+
+/**
+ * Serializes rows as UTF-8-friendly RFC 4180 CSV and neutralizes spreadsheet
+ * formulas. A UTF-8 BOM is included by default for reliable Excel imports.
+ */
+export function serializeCsv(
+  rows: readonly (readonly CsvValue[])[],
+  options: { bom?: boolean } = {},
+): string {
+  const body = rows.map((row) => row.map(serializeCsvCell).join(",")).join("\r\n");
+  const prefix = options.bom === false ? "" : "\uFEFF";
+  return `${prefix}${body}\r\n`;
+}

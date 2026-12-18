@@ -1,4 +1,4 @@
-import { asc, desc, eq, ilike, member, memberType, or } from "@qingjian/core";
+import { asc, desc, eq, ilike, member, memberType, or, serializeCsv } from "@qingjian/core";
 
 import { getDb } from "@/lib/db";
 import { can } from "@qingjian/core";
@@ -12,11 +12,6 @@ const statusLabels: Record<string, string> = {
   suspended: "已暂停",
   resigned: "已退会",
 };
-
-function csvCell(value: string | number | null | undefined): string {
-  const text = String(value ?? "");
-  return `"${text.replace(/"/g, '""')}"`;
-}
 
 export async function GET(request: Request) {
   const sessionUser = await getSessionUser();
@@ -62,49 +57,45 @@ export async function GET(request: Request) {
         .limit(10000)
     : await baseQuery.orderBy(asc(member.memberNo), desc(member.createdAt)).limit(10000);
 
-  const header = [
-    "会员编号",
-    "姓名",
-    "会员类型",
-    "状态",
-    "工作单位",
-    "职务",
-    "研究领域",
-    "邮箱",
-    "电话",
-    "生效日期",
-    "有效期至",
-    "入会日期",
-    "备注",
-    "创建时间",
+  const rowsToExport = [
+    [
+      "会员编号",
+      "姓名",
+      "会员类型",
+      "状态",
+      "工作单位",
+      "职务",
+      "研究领域",
+      "邮箱",
+      "电话",
+      "生效日期",
+      "有效期至",
+      "入会日期",
+      "备注",
+      "创建时间",
+    ],
   ];
-  const lines = [header.map(csvCell).join(",")];
   for (const row of rows) {
-    lines.push(
-      [
-        row.memberNo ?? "",
-        row.name,
-        row.typeName ?? "",
-        statusLabels[row.status] ?? row.status,
-        row.organization ?? "",
-        row.title ?? "",
-        row.researchField ?? "",
-        row.email ?? "",
-        row.phone ?? "",
-        row.validFrom ?? "",
-        row.validUntil ?? "",
-        row.joinedAt ?? "",
-        row.remark ?? "",
-        row.createdAt.toISOString(),
-      ]
-        .map(csvCell)
-        .join(","),
-    );
+    rowsToExport.push([
+      row.memberNo ?? "",
+      row.name,
+      row.typeName ?? "",
+      statusLabels[row.status] ?? row.status,
+      row.organization ?? "",
+      row.title ?? "",
+      row.researchField ?? "",
+      row.email ?? "",
+      row.phone ?? "",
+      row.validFrom ?? "",
+      row.validUntil ?? "",
+      row.joinedAt ?? "",
+      row.remark ?? "",
+      row.createdAt.toISOString(),
+    ]);
   }
 
-  const csv = `\uFEFF${lines.join("\r\n")}\r\n`;
   const date = new Date().toISOString().slice(0, 10);
-  return new Response(csv, {
+  return new Response(serializeCsv(rowsToExport), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="members-${date}.csv"`,

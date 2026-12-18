@@ -1,15 +1,9 @@
-import { eq } from "@qingjian/core";
-import { activity, activityRegistration, user } from "@qingjian/core";
+import { activity, activityRegistration, eq, serializeCsv, user } from "@qingjian/core";
 
 import { getDb } from "@/lib/db";
 import { getRolesForUser, getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
-
-function csvCell(value: string | number | null | undefined): string {
-  const text = String(value ?? "");
-  return `"${text.replace(/"/g, '""')}"`;
-}
 
 export async function GET(
   _request: Request,
@@ -34,27 +28,21 @@ export async function GET(
     .leftJoin(user, eq(activityRegistration.userId, user.id))
     .where(eq(activityRegistration.activityId, id));
 
-  const header = ["姓名", "联系电话", "工作单位", "备注", "状态", "账号邮箱", "报名时间"];
-  const lines = [header.map(csvCell).join(",")];
+  const rowsToExport = [["姓名", "联系电话", "工作单位", "备注", "状态", "账号邮箱", "报名时间"]];
   for (const { registration, userEmail } of rows) {
     const form = (registration.formData ?? {}) as Record<string, string | undefined>;
-    lines.push(
-      [
-        form.name ?? "",
-        form.phone ?? "",
-        form.organization ?? "",
-        form.remark ?? "",
-        registration.status,
-        userEmail ?? "",
-        registration.createdAt.toISOString(),
-      ]
-        .map(csvCell)
-        .join(","),
-    );
+    rowsToExport.push([
+      form.name ?? "",
+      form.phone ?? "",
+      form.organization ?? "",
+      form.remark ?? "",
+      registration.status,
+      userEmail ?? "",
+      registration.createdAt.toISOString(),
+    ]);
   }
-  const csv = `\uFEFF${lines.join("\r\n")}\r\n`;
   const filename = `registrations-${act.slug}.csv`;
-  return new Response(csv, {
+  return new Response(serializeCsv(rowsToExport), {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="${filename}"`,

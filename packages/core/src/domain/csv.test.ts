@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCsv } from "./csv";
+import { parseCsv, serializeCsv } from "./csv";
 
 describe("parseCsv", () => {
   it("parses simple rows with LF and trailing newline", () => {
@@ -33,5 +33,22 @@ describe("parseCsv", () => {
 
   it("handles an empty input", () => {
     expect(parseCsv("")).toEqual([]);
+  });
+});
+
+describe("serializeCsv", () => {
+  it("writes quoted CRLF rows with a UTF-8 BOM", () => {
+    expect(serializeCsv([["姓名", "备注"], ["张三", '含"引号",逗号\n与换行']])).toBe(
+      '\uFEFF"姓名","备注"\r\n"张三","含""引号"",逗号\n与换行"\r\n',
+    );
+  });
+
+  it("supports disabling the BOM and serializing nullish values", () => {
+    expect(serializeCsv([[null, undefined, 12]], { bom: false })).toBe('"","","12"\r\n');
+  });
+
+  it("neutralizes spreadsheet formulas", () => {
+    expect(serializeCsv([["=HYPERLINK(\"https://example.org\")", "  +1", "@SUM(A1)"]]))
+      .toBe('\uFEFF"\'=HYPERLINK(""https://example.org"")","\'  +1","\'@SUM(A1)"\r\n');
   });
 });

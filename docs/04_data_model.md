@@ -168,6 +168,7 @@ user (better-auth 管理)
 | capacity | integer | 人数上限，空表示不限 |
 | waitlist_enabled | boolean | 满额是否开启候补 |
 | member_only | boolean | 是否仅限有效会员报名 |
+| form_schema | jsonb | 报名表单字段定义（字段标识、显示名、类型、必填、下拉选项）；旧活动为空时回退默认姓名/电话/单位/备注 |
 | fee_amount | integer | 报名费（分），MVP 默认 0，P1 接入订单 |
 | status | 受控枚举 | `draft` / `published` / `registration_closed` / `finished` / `cancelled` |
 | created_by | text FK → user.id | |
@@ -180,7 +181,7 @@ user (better-auth 管理)
 | id | text PK | |
 | activity_id | text FK → activity.id | |
 | user_id | text FK → user.id | 报名账号（P0 要求登录） |
-| form_data | jsonb | 报名表单快照（姓名、单位、电话、备注等） |
+| form_data | jsonb | 按活动 `form_schema` 校验后的报名表单快照 |
 | status | 受控枚举 | `confirmed` / `waitlisted` / `cancelled` / `attended` |
 | checked_in_at | timestamptz | 签到时间（P1） |
 | created_at / updated_at | timestamptz | |

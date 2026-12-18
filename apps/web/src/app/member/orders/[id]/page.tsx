@@ -129,9 +129,9 @@ export default async function MemberOrderDetailPage({
           ) : null}
 
           <section className="mt-5 rounded-2xl border border-ink/10 bg-white/60 p-6">
-            <h2 className="font-serif-cn text-lg font-bold">在线支付</h2>
+            <h2 className="font-serif-cn text-lg font-bold">在线支付（后续版本）</h2>
             <p className="mt-2 text-sm text-ink/65">
-              微信支付与支付宝正在接入中；目前请使用下方对公转账，由学会财务核销。
+              v0.1 当前仅支持对公转账，由研究会财务核对到账后核销；微信支付与支付宝计划在后续版本接入。
             </p>
           </section>
 

@@ -11,6 +11,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- First production site template for 四川省毛泽东诗词研究会, defaulted in `/setup`: pre-seeds organisation name, SEO, 通知公告 / 研究动态 / 诗词园地 categories and editable placeholder pages without inventing verified facts; launch checklist in `docs/12_sichuan_mao_poetry_template.md`
+- Admin order workbench filters by keyword, status, channel and date range and exports permission-gated CSV; all roster, registration and order exports now share formula-safe CSV serialization
+- Audit log viewer (`/admin/audit`) with actor/action/target/date filters and JSON diff details; admin navigation now hides modules the current role cannot access
+- Configurable activity registration fields (text, textarea, telephone, email, number, select; required rules), admin proxy registration for existing accounts, serialized capacity checks to prevent overbooking, automatic waitlist promotion when a confirmed registration is cancelled, and dynamic CSV exports
+- System settings now manage SEO defaults and bank-transfer receiving details; public metadata, detail titles, homepage contact cards and member payment pages read these settings while SMTP credentials remain environment-only
+- Engineering gates: web Vitest coverage for admin filters, Drizzle migration metadata check, pinned GitHub Actions, dependency audit, gitleaks history scan and an esbuild transitive-dependency override removing the known moderate advisory
 - Notifications & renewal reminders: new `notification` table/migration, member-center inbox with unread count and mark-all-read, in-app + optional SMTP email delivery (`nodemailer`, `SMTP_*` env) for membership approval/rejection, offline order confirmation, activity registration and 30/7/1-day renewal reminders; worker `notifications.renewal` now creates deduplicated reminders (`dedupeKey`) and emails members
 - Member-only content gate: `member_only` posts now require an active membership (`status = active` with unexpired `validUntil`) and show login/join prompts otherwise; safe Markdown rendering (headings, lists, emphasis, links, quotes, code blocks, HTML escaped) for posts, single pages and activities; RSS feed at `/feed.xml` with alternate link in metadata and footer
 - Member CSV batch import: upload an edited export on the members page to update existing archives matched by 会员编号 (member type/status/fields/dates/remark), with per-row validation errors and audit logging; `@qingjian/core` now ships an RFC 4180-style `parseCsv` helper with tests
@@ -34,10 +40,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `@qingjian/core`: Drizzle PostgreSQL schema for the MVP domain (better-auth tables, RBAC, membership, dues/payments, activities, content, settings, audit) with initial migration under `packages/core/drizzle/`
 - Domain services with unit tests: order state machine, membership period calculation, RBAC matrix (15 tests)
 - `@qingjian/web`: Next.js App Router responsive homepage, `/healthz`, better-auth handler wired with the Drizzle adapter
-- `@qingjian/worker`: pg-boss worker registering the six documented queues with graceful shutdown
+- `@qingjian/worker`: pg-boss worker registering the three operational v0.1 queues with graceful shutdown
 - Development setup: root `.env.example`, `docker-compose.yml` for local PostgreSQL, project-local pnpm virtual store configuration
 - Project documentation suite under `docs/`: naming and brand guide, product positioning, MVP scope, architecture, data model, auth and permissions, payments and dues, deployment and ops, multi-device and responsive design, app and mini-program plan, roadmap, upgrade compatibility and extensibility
 - Brand name finalized as 青简 / Qingjian (pinyin) with a single bilingual identity; brand copy and usage rules documented; bilingual README and repo meta files updated accordingly
 - Hand-crafted SVG logo set under `assets/branding/`: minimal circular badge with an original geometric 方胜 (interlocked double-diamond) emblem, zh/en horizontal lockups, favicon; candidate directions under `assets/branding/candidates/`; visual guidelines in the brand guide
 - Bilingual README (`README.md` / `README.zh-CN.md`)
 - `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `.gitignore`, `.editorconfig`, `NOTICE` and Apache License 2.0 (`LICENSE`)
+
+### Changed
+
+- v0.1 explicitly scopes dues collection to bank transfer and finance reconciliation. WeChat Pay, Alipay, active reconciliation, refunds and invoicing remain documented integration points for v0.2.
+- Removed three unimplemented pg-boss placeholder queues (`payments.reconcile`, `notifications.send`, `exports.generate`) so the worker only advertises handlers that actually run.
+- Updated README, roadmap, MVP scope, architecture, payment design, data model and admin copy to match the implemented v0.1 state.
+
+### Fixed
+
+- Tracked all Drizzle migration SQL files in Git by adding an explicit exception to the repository-wide `*.sql` ignore rule that had previously excluded production migrations.

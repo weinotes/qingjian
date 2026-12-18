@@ -143,7 +143,7 @@ export function PostForm({
             className={inputClass}
           >
             <option value="public">公开</option>
-            <option value="member_only">仅会员（会员功能上线后生效）</option>
+            <option value="member_only">仅会员（仅有效会员可读）</option>
           </select>
         </div>
         <div className="flex items-end pb-2">

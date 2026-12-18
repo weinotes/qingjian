@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 Qingjian (青简, pronounced roughly "ching-jyen") is an open-source, self-hosted CMS for academic societies, associations, and research institutes — content, membership, dues, and event registration in one place.
 
-> Status: pre-alpha. The v0.1 foundation is in place (Next.js portal, core domain model with migrations, pg-boss worker); feature modules are under active development.
+> Status: v0.1 MVP release candidate. The content portal, membership, offline bank-transfer reconciliation, event registration, admin console and self-hosted deployment are implemented. WeChat Pay, Alipay, SMS, refunds and invoicing are scheduled for later releases.
 
 ## Why Qingjian
 
@@ -16,7 +16,7 @@ Qingjian is built for one very specific job: **the secretariat of a membership-b
 
 - **Content portal** — categories, announcements, articles, standalone pages, SEO-ready
 - **Membership** — online applications, review, member records, renewal lifecycle
-- **Dues** — member-type pricing, orders, WeChat Pay / Alipay, bank-transfer reconciliation, renewal reminders
+- **Dues** — member-type pricing, orders, bank-transfer reconciliation and renewal reminders, with online payment adapters reserved for later releases
 - **Events** — publishing, registration forms, capacity and waitlist, attendee export
 - **Admin** — role-based access control, audit logs, notifications, system settings
 
@@ -58,6 +58,7 @@ Qingjian is built for one very specific job: **the secretariat of a membership-b
 | [09 App and Mini-program Plan](docs/09_app_and_miniprogram_plan.md) | Reserved client architecture: Expo (React Native) app, Taro mini-program, shared API contract |
 | [10 Roadmap](docs/10_roadmap.md) | Version milestones and assumptions to validate |
 | [11 Upgrade, Compatibility and Extensibility](docs/11_upgrade_compatibility_and_extensibility.md) | Compatibility contract, deprecation policy, migration discipline, extension boundaries, release gates |
+| [12 Sichuan Mao Poetry Research Association Template](docs/12_sichuan_mao_poetry_template.md) | First production template, default sections/pages and pre-launch confirmation checklist |
 
 > The design documents under `docs/` are currently written in Simplified Chinese, as the primary audience is Chinese academic societies.
 
@@ -73,13 +74,13 @@ pnpm db:migrate                   # apply database migrations
 pnpm dev                          # start web (port 3000) and worker together
 ```
 
-- First-run setup: open <http://localhost:3000/setup>, pick an organisation type (society / association / institute / other), fill in the site profile and create the admin account; the wizard seeds the matching terminology, homepage section order, default categories and pages
+- First-run setup: open <http://localhost:3000/setup>. The wizard defaults to the Sichuan Mao Poetry Research Association template, while generic society / association / institute / other presets remain available; it seeds terminology, homepage order, categories and editable placeholder pages
 - CLI alternative for creating an admin: `pnpm --filter @qingjian/web init-admin -- admin@example.com 'ChangeMe123!' '系统管理员'` (does not seed categories or pages)
 - Portal homepage: <http://localhost:3000>; health check: `GET /healthz`
 - Admin console: <http://localhost:3000/login> (edit the site profile or switch organisation type under 系统设置)
 - Web only: `pnpm --filter @qingjian/web dev`
 - Worker only: `pnpm --filter @qingjian/worker dev`
-- Checks: `pnpm typecheck`, `pnpm test`, `pnpm --filter @qingjian/web build`
+- Checks: `pnpm typecheck`, `pnpm test`, `pnpm db:check`, `pnpm security:audit`, `pnpm --filter @qingjian/web build`
 
 ## Production deployment (Docker Compose)
 

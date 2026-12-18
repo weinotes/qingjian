@@ -6,7 +6,7 @@
 
 青简（Qingjian）是面向学会、协会、研究会等学术团体的开源 CMS：内容门户、会员管理、会费与活动报名，一体自托管。
 
-> 状态：预发布阶段。v0.1 基础脚手架已就绪（Next.js 门户、核心领域模型与迁移、pg-boss worker），各业务模块开发中。
+> 状态：v0.1 MVP 候选版。内容门户、会员、对公核销、活动报名、管理后台与自托管部署已成形；微信/支付宝、短信、退费与开票安排在后续版本。
 
 ## 为什么需要青简
 
@@ -16,7 +16,7 @@
 
 - **内容门户**——栏目、公告、文章、单页，对搜索引擎友好
 - **会员管理**——在线入会申请、审核、会员档案、有效期生命周期
-- **会费**——会员类型定价、订单、微信支付 / 支付宝、对公转账核销、续费提醒
+- **会费**——会员类型定价、订单、对公转账核销、续费提醒（线上支付预留扩展）
 - **活动报名**——活动发布、报名表单、名额与候补、名单导出
 - **管理后台**——角色权限控制、审计日志、通知、系统设置
 
@@ -58,6 +58,7 @@
 | [09 App 与小程序技术方案（预留）](docs/09_app_and_miniprogram_plan.md) | Expo App、Taro 小程序、API 契约与共享包预留 |
 | [10 路线图](docs/10_roadmap.md) | 版本里程碑与待验证假设 |
 | [11 升级兼容与扩展边界规范](docs/11_upgrade_compatibility_and_extensibility.md) | 兼容承诺、弃用政策、迁移纪律、扩展边界、发布门禁 |
+| [12 四川省毛泽东诗词研究会站点模板](docs/12_sichuan_mao_poetry_template.md) | 首个真实落地模板、默认栏目与单页、上线前确认清单 |
 
 ## 快速开始（开发环境）
 
@@ -71,13 +72,13 @@ pnpm db:migrate                 # 应用数据库迁移
 pnpm dev                        # 同时启动 web（3000）与 worker
 ```
 
-- 首次安装：访问 <http://localhost:3000/setup>，选择组织类型（学会 / 协会 / 研究会 / 其他机构），填写站点信息并创建管理员，系统会自动生成对应的前台术语、首页区块顺序、默认栏目与单页
+- 首次安装：访问 <http://localhost:3000/setup>。安装向导默认预选“四川省毛泽东诗词研究会”模板，也可以改用学会 / 协会 / 研究会通用预设；填写站点信息并创建管理员后，系统会生成对应的前台术语、首页区块顺序、默认栏目与待完善单页
 - 也可用命令行创建管理员：`pnpm --filter @qingjian/web init-admin -- admin@example.com 'ChangeMe123!' '系统管理员'`（不会预置栏目与单页）
 - 门户首页：<http://localhost:3000>，健康检查 `GET /healthz`
 - 管理后台：<http://localhost:3000/login>（管理员登录后可在「系统设置」中修改站点信息或切换组织类型）
 - 仅启动 Web：`pnpm --filter @qingjian/web dev`
 - 仅启动 Worker：`pnpm --filter @qingjian/worker dev`
-- 本地校验：`pnpm typecheck`、`pnpm test`、`pnpm --filter @qingjian/web build`
+- 本地校验：`pnpm typecheck`、`pnpm test`、`pnpm db:check`、`pnpm security:audit`、`pnpm --filter @qingjian/web build`
 
 ## 生产部署（Docker Compose）
 

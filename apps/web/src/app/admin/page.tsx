@@ -90,23 +90,23 @@ export default async function AdminDashboardPage() {
             </li>
           </ul>
           <p className="mt-4 text-xs leading-relaxed text-ink/50">
-            入会审核、订单核销与会费管理模块将在后续迭代开放。
+            请前往「入会审核」处理申请，或前往「会费订单」核对到账并完成对公转账核销。
           </p>
         </div>
         <div className="rounded-2xl border border-ink/10 bg-white/60 p-6">
-          <h2 className="font-serif-cn text-lg font-bold">模块进度</h2>
+          <h2 className="font-serif-cn text-lg font-bold">当前版本范围</h2>
           <ul className="mt-4 space-y-2.5 text-sm text-ink/75">
             <li className="flex items-center gap-2">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-bamboo" />
-              后台框架、登录与角色权限 · 已就绪
+              内容、会员、对公核销、活动报名与媒体库 · 已就绪
             </li>
             <li className="flex items-center gap-2">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-cinnabar" />
-              内容门户、会员、会费、活动模块 · 开发中
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-bamboo" />
+              操作日志、SEO 设置与 CSV 导入导出 · 已就绪
             </li>
             <li className="flex items-center gap-2">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink/30" />
-              支付渠道与部署脚本 · 计划中
+              微信支付、支付宝、短信、退费与开票 · 后续版本
             </li>
           </ul>
         </div>

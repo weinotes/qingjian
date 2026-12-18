@@ -11,7 +11,9 @@
     "typecheck": "turbo typecheck",
     "test": "turbo test",
     "db:generate": "pnpm --filter @qingjian/core db:generate",
-    "db:migrate": "pnpm --filter @qingjian/core db:migrate"
+    "db:migrate": "pnpm --filter @qingjian/core db:migrate",
+    "db:check": "pnpm --filter @qingjian/core exec drizzle-kit check",
+    "security:audit": "pnpm audit --registry=https://registry.npmjs.org --audit-level high"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",

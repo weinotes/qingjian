@@ -4,3 +4,5 @@ packages:
 allowBuilds:
   esbuild: true
 enableGlobalVirtualStore: false
+overrides:
+  "@esbuild-kit/core-utils>esbuild": "^0.25.0"

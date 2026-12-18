@@ -37,3 +37,4 @@ uploads/
 backups/
 *.dump
 *.sql
+!packages/core/drizzle/*.sql

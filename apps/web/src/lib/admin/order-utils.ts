@@ -17,6 +17,8 @@ import {
   type PaymentStatus,
 } from "@qingjian/core";
 
+import { nextCalendarDate, parseCalendarDate, shanghaiDayStart } from "./date-range";
+
 export interface OrderFilters {
   q?: string;
   status?: OrderStatus;
@@ -36,12 +38,6 @@ export interface OrderFilterInput {
 const ORDER_STATUS_SET = new Set<string>(ORDER_STATUSES);
 const PAYMENT_CHANNEL_SET = new Set<string>(PAYMENT_CHANNELS);
 
-function validDate(value: string): boolean {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const parsed = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
-}
-
 export function parseOrderFilters(input: OrderFilterInput): OrderFilters {
   const filters: OrderFilters = {};
   const keyword = input.q?.trim();
@@ -52,19 +48,11 @@ export function parseOrderFilters(input: OrderFilterInput): OrderFilters {
   if (input.channel && PAYMENT_CHANNEL_SET.has(input.channel)) {
     filters.channel = input.channel as PaymentChannel;
   }
-  if (input.from && validDate(input.from)) filters.from = input.from;
-  if (input.to && validDate(input.to)) filters.to = input.to;
+  const from = parseCalendarDate(input.from);
+  const to = parseCalendarDate(input.to);
+  if (from) filters.from = from;
+  if (to) filters.to = to;
   return filters;
-}
-
-function shanghaiDayStart(date: string): Date {
-  return new Date(`${date}T00:00:00+08:00`);
-}
-
-function nextCalendarDate(date: string): string {
-  const parsed = new Date(`${date}T00:00:00Z`);
-  parsed.setUTCDate(parsed.getUTCDate() + 1);
-  return parsed.toISOString().slice(0, 10);
 }
 
 export function buildOrderWhere(filters: OrderFilters) {

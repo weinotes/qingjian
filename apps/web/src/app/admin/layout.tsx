@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 
-import type { Role } from "@qingjian/core";
+import { CAPABILITIES, can, type Role } from "@qingjian/core";
 import { BrandMark } from "@qingjian/ui";
 
 import { AdminNav } from "@/components/admin/nav";
@@ -19,6 +19,7 @@ const ROLE_LABELS: Record<Role, string> = {
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const session = await requireAdmin();
   const roleText = session.roles.map((role) => ROLE_LABELS[role]).join(" / ");
+  const allowedCapabilities = CAPABILITIES.filter((capability) => can(session.roles, capability));
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
@@ -52,7 +53,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
         </div>
       </header>
       <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-6 sm:px-8">
-        <AdminNav />
+        <AdminNav allowedCapabilities={allowedCapabilities} />
         {children}
       </main>
     </div>

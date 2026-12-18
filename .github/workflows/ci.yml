@@ -37,6 +37,7 @@ jobs:
       APP_DOMAIN: localhost
       UPLOAD_DIR: ./data/uploads
       TZ: Asia/Shanghai
+      NODE_OPTIONS: --max-old-space-size=4096
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 

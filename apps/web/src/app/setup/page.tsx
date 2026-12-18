@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { BrandMark } from "@qingjian/ui";
 
 import { isSetupInitialized } from "@/lib/setup-service";
-import { getOrgPresetOptions } from "@/lib/site";
+import { getOrgPresetOptions, getOrgTemplateOptions } from "@/lib/site";
 
 import { SetupForm } from "./setup-form";
 
@@ -19,6 +19,7 @@ export default async function SetupPage() {
     redirect("/login");
   }
   const presets = getOrgPresetOptions();
+  const templates = getOrgTemplateOptions();
 
   return (
     <main className="min-h-dvh bg-paper px-5 py-10 sm:py-14">
@@ -33,7 +34,7 @@ export default async function SetupPage() {
           </div>
         </div>
         <div className="mt-8 rounded-3xl border border-ink/10 bg-white/70 p-6 shadow-sm sm:p-8">
-          <SetupForm presets={presets} />
+          <SetupForm presets={presets} templates={templates} />
         </div>
         <p className="mt-6 text-center text-sm text-ink/55">
           已经完成安装？

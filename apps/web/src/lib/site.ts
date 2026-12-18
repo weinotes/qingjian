@@ -1,4 +1,5 @@
 import {
+  ORG_SITE_TEMPLATES,
   buildPresetPages,
   eq,
   getOrgPreset,
@@ -35,6 +36,18 @@ export interface OrgPresetOption {
   accent: string;
   terms: OrgTerms;
   defaults: OrgProfileDefaults;
+  categoryNames: string[];
+  pageTitles: string[];
+}
+
+export interface OrgTemplateOption {
+  id: string;
+  label: string;
+  hint: string;
+  type: OrgType;
+  defaults: OrgProfileDefaults;
+  seoDescription: string;
+  seoKeywords: string[];
   categoryNames: string[];
   pageTitles: string[];
 }
@@ -148,4 +161,18 @@ export function getOrgPresetOptions(): OrgPresetOption[] {
       pageTitles: buildPresetPages(type, defaults.name, defaults.slogan).map((item) => item.title),
     };
   });
+}
+
+export function getOrgTemplateOptions(): OrgTemplateOption[] {
+  return ORG_SITE_TEMPLATES.map((template) => ({
+    id: template.id,
+    label: template.label,
+    hint: template.hint,
+    type: template.type,
+    defaults: { ...template.profile },
+    seoDescription: template.seoDescription,
+    seoKeywords: [...template.seoKeywords],
+    categoryNames: template.categories.map((item) => item.name),
+    pageTitles: template.pages.map((item) => item.title),
+  }));
 }

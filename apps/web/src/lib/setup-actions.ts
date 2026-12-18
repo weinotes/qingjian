@@ -14,6 +14,7 @@ export interface SetupActionState {
 const optionalText = (max: number, message: string) => z.string().trim().max(max, message).optional();
 
 const setupSchema = z.object({
+  templateId: z.string().trim().max(80).optional(),
   orgType: z.enum(ORG_TYPES),
   orgName: z.string().trim().min(1, "请填写组织名称").max(80, "组织名称过长"),
   orgEnglishName: optionalText(120, "英文名称过长"),
@@ -38,6 +39,7 @@ export async function completeSetup(
   formData: FormData,
 ): Promise<SetupActionState> {
   const parsed = setupSchema.safeParse({
+    templateId: field(formData, "templateId") || undefined,
     orgType: field(formData, "orgType"),
     orgName: field(formData, "orgName"),
     orgEnglishName: field(formData, "orgEnglishName"),
@@ -58,6 +60,7 @@ export async function completeSetup(
 
   try {
     await performSetup({
+      templateId: parsed.data.templateId,
       type: parsed.data.orgType,
       orgName: parsed.data.orgName,
       orgEnglishName: parsed.data.orgEnglishName,

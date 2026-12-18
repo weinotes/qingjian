@@ -27,6 +27,7 @@ export * from "./domain/content";
 export * from "./domain/member";
 export * from "./domain/activity";
 export * from "./domain/org";
+export * from "./domain/org-templates";
 export * from "./domain/csv";
 export * from "./domain/markdown";
 export * from "./notify/email";

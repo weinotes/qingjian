@@ -5,7 +5,7 @@ import { useActionState, useState } from "react";
 import type { OrgType } from "@qingjian/core";
 
 import { completeSetup } from "@/lib/setup-actions";
-import type { OrgPresetOption } from "@/lib/site";
+import type { OrgPresetOption, OrgTemplateOption } from "@/lib/site";
 
 const inputClass =
   "mt-1.5 h-11 w-full rounded-xl border border-ink/15 bg-white px-3.5 text-sm outline-none transition focus:border-bamboo focus:ring-2 focus:ring-bamboo/20";
@@ -28,22 +28,42 @@ function fieldsFromPreset(preset: OrgPresetOption): ProfileFields {
   return { ...preset.defaults };
 }
 
-export function SetupForm({ presets }: { presets: OrgPresetOption[] }) {
+export function SetupForm({
+  presets,
+  templates,
+}: {
+  presets: OrgPresetOption[];
+  templates: OrgTemplateOption[];
+}) {
   const [state, formAction, pending] = useActionState(completeSetup, { error: null });
-  const first = presets[0];
-  const [type, setType] = useState<OrgType>(first?.type ?? "society");
+  const firstTemplate = templates[0];
+  const first =
+    presets.find((item) => item.type === firstTemplate?.type) ?? presets[0];
+  const [templateId, setTemplateId] = useState(firstTemplate?.id ?? "");
+  const [type, setType] = useState<OrgType>(firstTemplate?.type ?? first?.type ?? "society");
   const [profile, setProfile] = useState<ProfileFields>(() =>
-    first
+    firstTemplate
+      ? { ...firstTemplate.defaults }
+      : first
       ? fieldsFromPreset(first)
       : { name: "", englishName: "", slogan: "", description: "", address: "", email: "", phone: "", icp: "" },
   );
 
+  const activeTemplate = templates.find((item) => item.id === templateId);
   const activePreset = presets.find((item) => item.type === type) ?? first;
   if (!activePreset) return null;
-  const previousDefaults = activePreset.defaults;
+  const previousDefaults = activeTemplate?.defaults ?? activePreset.defaults;
+
+  function selectTemplate(next: string) {
+    setTemplateId(next);
+    const template = templates.find((item) => item.id === next);
+    if (!template) return;
+    setType(template.type);
+    setProfile({ ...template.defaults });
+  }
 
   function selectType(next: OrgType) {
-    if (next === type) return;
+    if (next === type && !templateId) return;
     const upcoming = presets.find((item) => item.type === next);
     if (!upcoming) return;
     setProfile((current) => ({
@@ -65,6 +85,7 @@ export function SetupForm({ presets }: { presets: OrgPresetOption[] }) {
           ? upcoming.defaults.description
           : current.description,
     }));
+    setTemplateId("");
     setType(next);
   }
 
@@ -74,10 +95,45 @@ export function SetupForm({ presets }: { presets: OrgPresetOption[] }) {
 
   return (
     <form action={formAction} className="space-y-8">
+      <input type="hidden" name="templateId" value={templateId} />
       <input type="hidden" name="orgType" value={type} />
 
       <section>
-        <h2 className="font-serif-cn text-lg font-bold">1. 选择组织类型</h2>
+        <h2 className="font-serif-cn text-lg font-bold">1. 快速模板</h2>
+        <p className="mt-1 text-sm text-ink/60">
+          可直接套用已配置好的组织模板。模板只预置站点名称、SEO、栏目与待完善单页，不会公开未经确认的领导名单或联系方式。
+        </p>
+        <div className="mt-4">
+          <label className={labelClass} htmlFor="templateId">
+            站点模板
+          </label>
+          <select
+            id="templateId"
+            value={templateId}
+            onChange={(event) => selectTemplate(event.target.value)}
+            className={inputClass}
+          >
+            <option value="">自定义站点（按组织类型使用通用预设）</option>
+            {templates.map((template) => (
+              <option key={template.id} value={template.id}>
+                {template.label}
+              </option>
+            ))}
+          </select>
+          {activeTemplate ? (
+            <p className="mt-2 rounded-xl bg-bamboo/10 px-3 py-2 text-xs leading-relaxed text-bamboo">
+              {activeTemplate.hint}
+            </p>
+          ) : (
+            <p className="mt-2 text-xs text-ink/50">
+              未选择专属模板时，系统仅按组织类型生成通用栏目和章程框架。
+            </p>
+          )}
+        </div>
+      </section>
+
+      <section>
+        <h2 className="font-serif-cn text-lg font-bold">2. 选择组织类型</h2>
         <p className="mt-1 text-sm text-ink/60">
           不同类型会自动切换前台术语、强调色、首页区块顺序，并预置对应的默认栏目与单页；内容数据保存在同一套系统里，之后可在后台随时调整。
         </p>
@@ -132,17 +188,17 @@ export function SetupForm({ presets }: { presets: OrgPresetOption[] }) {
           </p>
           <p className="mt-1.5">
             <span className="font-medium text-ink/80">默认栏目：</span>
-            {activePreset.categoryNames.join("、")}
+            {(activeTemplate?.categoryNames ?? activePreset.categoryNames).join("、")}
           </p>
           <p className="mt-1.5">
             <span className="font-medium text-ink/80">默认单页：</span>
-            {activePreset.pageTitles.join("、")}
+            {(activeTemplate?.pageTitles ?? activePreset.pageTitles).join("、")}
           </p>
         </div>
       </section>
 
       <section>
-        <h2 className="font-serif-cn text-lg font-bold">2. 站点信息</h2>
+        <h2 className="font-serif-cn text-lg font-bold">3. 站点信息</h2>
         <p className="mt-1 text-sm text-ink/60">展示在前台门户的页头、页脚与概况卡片，可在后台「系统设置」中修改。</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>
@@ -257,7 +313,7 @@ export function SetupForm({ presets }: { presets: OrgPresetOption[] }) {
       </section>
 
       <section>
-        <h2 className="font-serif-cn text-lg font-bold">3. 管理员账号</h2>
+        <h2 className="font-serif-cn text-lg font-bold">4. 管理员账号</h2>
         <p className="mt-1 text-sm text-ink/60">该账号拥有系统管理员权限，创建后可进入后台配置其余功能。</p>
         <div className="mt-4 grid gap-4 sm:grid-cols-2">
           <div>

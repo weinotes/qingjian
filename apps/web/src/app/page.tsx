@@ -21,6 +21,7 @@ import {
   ModuleBand,
   shortDate,
   type BandColumn,
+  type ColumnItem,
 } from "@/components/portal/home-sections";
 import { getDb } from "@/lib/db";
 import { isSetupInitialized } from "@/lib/setup-service";
@@ -96,6 +97,14 @@ export default async function HomePage() {
   const featuredLinks = latestPosts.slice(0, 4);
   const highlightActivity = activities[0] ?? null;
   const navPages = pages.slice(0, 4);
+  const contactItems: ColumnItem[] = [
+    site.address ? { id: "address", title: `地址：${site.address}` } : null,
+    site.email
+      ? { id: "email", title: `邮箱：${site.email}`, href: `mailto:${site.email}` }
+      : null,
+    site.phone ? { id: "phone", title: `电话：${site.phone}`, href: `tel:${site.phone}` } : null,
+    site.icp ? { id: "icp", title: `ICP 备案：${site.icp}` } : null,
+  ].filter((item): item is ColumnItem => item !== null);
 
   function buildMainColumn(id: HomeSectionId): BandColumn | null {
     if (id === "notices") {
@@ -170,12 +179,8 @@ export default async function HomePage() {
     {
       key: "contact",
       title: "联系我们",
-      items: [
-        { id: "address", title: `地址：${site.address}` },
-        { id: "email", title: `邮箱：${site.email}`, href: `mailto:${site.email}` },
-        { id: "phone", title: `电话：${site.phone}`, href: `tel:${site.phone}` },
-        { id: "icp", title: site.icp ? `ICP 备案：${site.icp}` : "ICP 备案号待配置" },
-      ],
+      items: contactItems,
+      emptyText: "联系方式待补充",
     },
   ];
 
@@ -212,9 +217,11 @@ export default async function HomePage() {
                 <span className="block font-serif-cn text-2xl font-bold tracking-wide sm:text-[30px]">
                   {site.name}
                 </span>
-                <span className="mt-1 block text-[11px] font-semibold tracking-[0.14em] text-ink/70">
-                  {site.englishName}
-                </span>
+                {site.englishName ? (
+                  <span className="mt-1 block text-[11px] font-semibold tracking-[0.14em] text-ink/70">
+                    {site.englishName}
+                  </span>
+                ) : null}
               </span>
             </Link>
             <p className="text-xs tracking-wide text-ink/55 sm:text-sm">{site.slogan}</p>

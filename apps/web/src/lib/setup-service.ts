@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 
 import {
   auditLog,
+  buildOrgSiteTemplateSeed,
   buildPresetSeed,
   category,
   count,
   eq,
   getOrgPreset,
+  getOrgSiteTemplate,
   page,
   setting,
   userRole,
@@ -25,6 +27,7 @@ export class SetupAlreadyInitializedError extends Error {
 }
 
 export interface SetupInput {
+  templateId?: string;
   type: OrgType;
   orgName: string;
   orgEnglishName?: string;
@@ -52,18 +55,20 @@ function trimmed(value: string | undefined): string {
 }
 
 export function buildSetupProfile(input: SetupInput): SiteConfig {
+  const template = getOrgSiteTemplate(input.templateId);
   const preset = getOrgPreset(input.type);
-  const orgName = trimmed(input.orgName) || preset.profile.name;
+  const profileDefaults = template?.profile ?? preset.profile;
+  const orgName = trimmed(input.orgName) || profileDefaults.name;
   return {
     type: input.type,
     name: orgName,
-    englishName: trimmed(input.orgEnglishName) || preset.profile.englishName,
-    slogan: trimmed(input.orgSlogan) || preset.profile.slogan,
-    description: trimmed(input.orgDescription) || preset.profile.description,
-    address: trimmed(input.orgAddress) || preset.profile.address,
-    email: trimmed(input.orgEmail) || preset.profile.email,
-    phone: trimmed(input.orgPhone) || preset.profile.phone,
-    icp: trimmed(input.orgIcp),
+    englishName: trimmed(input.orgEnglishName) || profileDefaults.englishName,
+    slogan: trimmed(input.orgSlogan) || profileDefaults.slogan,
+    description: trimmed(input.orgDescription) || profileDefaults.description,
+    address: trimmed(input.orgAddress) || profileDefaults.address,
+    email: trimmed(input.orgEmail) || profileDefaults.email,
+    phone: trimmed(input.orgPhone) || profileDefaults.phone,
+    icp: trimmed(input.orgIcp) || profileDefaults.icp,
   };
 }
 
@@ -78,7 +83,10 @@ export async function performSetup(input: SetupInput): Promise<{ userId: string 
   }
 
   const profile = buildSetupProfile(input);
-  const seed = buildPresetSeed(input.type, profile.name, profile.slogan);
+  const template = getOrgSiteTemplate(input.templateId);
+  const seed = template
+    ? buildOrgSiteTemplateSeed(template, profile.name)
+    : { ...buildPresetSeed(input.type, profile.name, profile.slogan), seo: null };
 
   const auth = getAuth();
   const result = await auth.api.signUpEmail({
@@ -118,6 +126,21 @@ export async function performSetup(input: SetupInput): Promise<{ userId: string 
         target: setting.key,
         set: { value: profile, updatedBy: userId, updatedAt: new Date() },
       });
+
+    if (seed.seo) {
+      await tx
+        .insert(setting)
+        .values({
+          key: "site.seo",
+          value: seed.seo,
+          updatedBy: userId,
+          updatedAt: new Date(),
+        })
+        .onConflictDoUpdate({
+          target: setting.key,
+          set: { value: seed.seo, updatedBy: userId, updatedAt: new Date() },
+        });
+    }
 
     if (seed.categories.length > 0) {
       await tx
@@ -161,6 +184,7 @@ export async function performSetup(input: SetupInput): Promise<{ userId: string 
       targetId: "org.profile",
       diff: {
         orgType: profile.type,
+        templateId: template?.id ?? null,
         categories: seed.categories.map((item) => item.slug),
         pages: seed.pages.map((item) => item.slug),
       },

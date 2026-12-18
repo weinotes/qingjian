@@ -15,9 +15,11 @@ export async function PortalHeader() {
           <BrandMark size={36} />
           <span className="leading-tight">
             <span className="block font-serif-cn text-lg font-bold tracking-wide">{site.name}</span>
-            <span className="block text-[10px] font-medium tracking-[0.14em] text-bamboo">
-              {site.englishName}
-            </span>
+            {site.englishName ? (
+              <span className="block text-[10px] font-medium tracking-[0.14em] text-bamboo">
+                {site.englishName}
+              </span>
+            ) : null}
           </span>
         </Link>
         <nav className="flex items-center gap-4 text-sm text-ink/70 sm:gap-5">

@@ -1,0 +1,58 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: qingjian
+          POSTGRES_PASSWORD: qingjian
+          POSTGRES_DB: qingjian
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U qingjian -d qingjian"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgres://qingjian:qingjian@localhost:5432/qingjian
+      BETTER_AUTH_SECRET: ci-only-secret-000000000000000000000000
+      BETTER_AUTH_URL: http://localhost:3000
+      PUBLIC_BASE_URL: http://localhost:3000
+      APP_DOMAIN: localhost
+      UPLOAD_DIR: ./data/uploads
+      TZ: Asia/Shanghai
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12.16.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Apply database migrations
+        run: pnpm db:migrate
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Unit tests
+        run: pnpm test
+
+      - name: Build web app
+        run: pnpm --filter @qingjian/web build

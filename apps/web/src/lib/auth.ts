@@ -1,0 +1,33 @@
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+
+import { parseServerEnv } from "@qingjian/config";
+import { authSchema } from "@qingjian/core";
+
+import { getDb } from "./db";
+
+const globalForAuth = globalThis as unknown as {
+  __qingjianAuth?: ReturnType<typeof createAuth>;
+};
+
+function createAuth() {
+  const env = parseServerEnv();
+  return betterAuth({
+    baseURL: env.BETTER_AUTH_URL,
+    secret: env.BETTER_AUTH_SECRET,
+    database: drizzleAdapter(getDb(), {
+      provider: "pg",
+      schema: authSchema,
+    }),
+    emailAndPassword: {
+      enabled: true,
+    },
+  });
+}
+
+export function getAuth() {
+  if (!globalForAuth.__qingjianAuth) {
+    globalForAuth.__qingjianAuth = createAuth();
+  }
+  return globalForAuth.__qingjianAuth;
+}

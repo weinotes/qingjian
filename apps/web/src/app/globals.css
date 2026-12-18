@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0f3d3a;
+  --color-paper: #f7f3e8;
+  --color-cinnabar: #d0654b;
+  --color-bamboo: #2f7d6c;
+  --font-serif-cn: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  --font-sans-cn: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+:root {
+  color-scheme: light;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans-cn);
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: rgb(208 101 75 / 0.25);
+}
+
+.rich-text {
+  font-size: 15px;
+  line-height: 1.9;
+  color: color-mix(in srgb, var(--color-ink) 88%, transparent);
+  word-break: break-word;
+}
+
+.rich-text > * + * {
+  margin-top: 0.9em;
+}
+
+.rich-text h1,
+.rich-text h2 {
+  font-family: var(--font-serif-cn);
+  font-size: 1.4rem;
+  line-height: 1.4;
+  font-weight: 700;
+  margin-top: 1.6em;
+}
+
+.rich-text h3 {
+  font-family: var(--font-serif-cn);
+  font-size: 1.2rem;
+  line-height: 1.45;
+  font-weight: 700;
+  margin-top: 1.5em;
+}
+
+.rich-text h4,
+.rich-text h5,
+.rich-text h6 {
+  font-weight: 600;
+  margin-top: 1.4em;
+}
+
+.rich-text ul {
+  list-style: disc;
+  padding-left: 1.5em;
+}
+
+.rich-text ol {
+  list-style: decimal;
+  padding-left: 1.5em;
+}
+
+.rich-text li + li {
+  margin-top: 0.3em;
+}
+
+.rich-text a {
+  color: var(--color-bamboo);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.rich-text blockquote {
+  border-left: 3px solid rgb(208 101 75 / 0.6);
+  padding-left: 1rem;
+  color: color-mix(in srgb, var(--color-ink) 70%, transparent);
+}
+
+.rich-text code {
+  border-radius: 4px;
+  background: rgb(15 61 58 / 0.07);
+  padding: 0.1em 0.35em;
+  font-size: 0.9em;
+}
+
+.rich-text pre {
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  background: var(--color-ink);
+  padding: 1rem;
+  color: var(--color-paper);
+}
+
+.rich-text pre code {
+  background: transparent;
+  padding: 0;
+  color: inherit;
+}
+
+.rich-text hr {
+  border-color: rgb(15 61 58 / 0.12);
+}

@@ -1,0 +1,171 @@
+import { randomUUID } from "node:crypto";
+
+import {
+  auditLog,
+  buildPresetSeed,
+  category,
+  count,
+  eq,
+  getOrgPreset,
+  page,
+  setting,
+  userRole,
+  type OrgType,
+} from "@qingjian/core";
+
+import { getAuth } from "./auth";
+import { getDb } from "./db";
+import type { SiteConfig } from "./site";
+
+export class SetupAlreadyInitializedError extends Error {
+  constructor() {
+    super("Setup has already been completed");
+    this.name = "SetupAlreadyInitializedError";
+  }
+}
+
+export interface SetupInput {
+  type: OrgType;
+  orgName: string;
+  orgEnglishName?: string;
+  orgSlogan?: string;
+  orgDescription?: string;
+  orgAddress?: string;
+  orgEmail?: string;
+  orgPhone?: string;
+  orgIcp?: string;
+  adminName: string;
+  adminEmail: string;
+  adminPassword: string;
+}
+
+export async function isSetupInitialized(): Promise<boolean> {
+  const rows = await getDb()
+    .select({ value: count() })
+    .from(userRole)
+    .where(eq(userRole.role, "super_admin"));
+  return (rows[0]?.value ?? 0) > 0;
+}
+
+function trimmed(value: string | undefined): string {
+  return value?.trim() ?? "";
+}
+
+export function buildSetupProfile(input: SetupInput): SiteConfig {
+  const preset = getOrgPreset(input.type);
+  const orgName = trimmed(input.orgName) || preset.profile.name;
+  return {
+    type: input.type,
+    name: orgName,
+    englishName: trimmed(input.orgEnglishName) || preset.profile.englishName,
+    slogan: trimmed(input.orgSlogan) || preset.profile.slogan,
+    description: trimmed(input.orgDescription) || preset.profile.description,
+    address: trimmed(input.orgAddress) || preset.profile.address,
+    email: trimmed(input.orgEmail) || preset.profile.email,
+    phone: trimmed(input.orgPhone) || preset.profile.phone,
+    icp: trimmed(input.orgIcp),
+  };
+}
+
+/**
+ * Completes first-run installation: creates the super admin account, stores
+ * the organisation profile and seeds the preset's default categories and pages.
+ */
+export async function performSetup(input: SetupInput): Promise<{ userId: string }> {
+  const db = getDb();
+  if (await isSetupInitialized()) {
+    throw new SetupAlreadyInitializedError();
+  }
+
+  const profile = buildSetupProfile(input);
+  const seed = buildPresetSeed(input.type, profile.name, profile.slogan);
+
+  const auth = getAuth();
+  const result = await auth.api.signUpEmail({
+    body: {
+      email: input.adminEmail.trim().toLowerCase(),
+      password: input.adminPassword,
+      name: input.adminName.trim(),
+    },
+  });
+  const userId = result.user.id;
+
+  await db.transaction(async (tx) => {
+    const admins = await tx
+      .select({ value: count() })
+      .from(userRole)
+      .where(eq(userRole.role, "super_admin"));
+    if ((admins[0]?.value ?? 0) > 0) {
+      throw new SetupAlreadyInitializedError();
+    }
+
+    await tx.insert(userRole).values({
+      id: randomUUID(),
+      userId,
+      role: "super_admin",
+      createdBy: userId,
+    });
+
+    await tx
+      .insert(setting)
+      .values({
+        key: "org.profile",
+        value: profile,
+        updatedBy: userId,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: setting.key,
+        set: { value: profile, updatedBy: userId, updatedAt: new Date() },
+      });
+
+    if (seed.categories.length > 0) {
+      await tx
+        .insert(category)
+        .values(
+          seed.categories.map((item) => ({
+            id: randomUUID(),
+            name: item.name,
+            slug: item.slug,
+            description: item.description,
+            sortOrder: item.sortOrder,
+            isVisible: true,
+          })),
+        )
+        .onConflictDoNothing();
+    }
+
+    if (seed.pages.length > 0) {
+      const baseTime = Date.now();
+      await tx
+        .insert(page)
+        .values(
+          seed.pages.map((item, index) => ({
+            id: randomUUID(),
+            slug: item.slug,
+            title: item.title,
+            content: item.content,
+            status: "published" as const,
+            updatedBy: userId,
+            createdAt: new Date(baseTime + index),
+          })),
+        )
+        .onConflictDoNothing();
+    }
+
+    await tx.insert(auditLog).values({
+      id: randomUUID(),
+      actorId: userId,
+      action: "system.setup",
+      targetType: "setting",
+      targetId: "org.profile",
+      diff: {
+        orgType: profile.type,
+        categories: seed.categories.map((item) => item.slug),
+        pages: seed.pages.map((item) => item.slug),
+      },
+    });
+  });
+
+  return { userId };
+}

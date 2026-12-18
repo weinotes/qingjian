@@ -1,0 +1,100 @@
+name: qingjian
+
+x-app: &app
+  image: qingjian-app:latest
+  build:
+    context: .
+  env_file:
+    - .env
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-qingjian}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-qingjian}
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-qingjian} -d ${POSTGRES_DB:-qingjian}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    <<: *app
+    restart: "no"
+    command: ["pnpm", "--filter", "@qingjian/core", "db:migrate"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-qingjian}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-qingjian}
+      TZ: ${TZ:-Asia/Shanghai}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    <<: *app
+    command: ["pnpm", "--filter", "@qingjian/web", "start"]
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgres://${POSTGRES_USER:-qingjian}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-qingjian}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://${APP_DOMAIN}}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-https://${APP_DOMAIN}}
+      UPLOAD_DIR: /data/uploads
+      STORAGE_DRIVER: local
+      TZ: ${TZ:-Asia/Shanghai}
+    expose:
+      - "3000"
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/healthz >/dev/null || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+
+  worker:
+    <<: *app
+    command: ["pnpm", "--filter", "@qingjian/worker", "start"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-qingjian}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-qingjian}
+      UPLOAD_DIR: /data/uploads
+      TZ: ${TZ:-Asia/Shanghai}
+    volumes:
+      - uploads:/data/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?set APP_DOMAIN in .env}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      web:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:

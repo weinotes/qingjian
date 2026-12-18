@@ -1,0 +1,107 @@
+English | [简体中文](README.zh-CN.md)
+
+<p align="left"><img src="assets/branding/logo_horizontal_en.svg" alt="Qingjian logo" width="300"></p>
+
+# Qingjian
+
+Qingjian (青简, pronounced roughly "ching-jyen") is an open-source, self-hosted CMS for academic societies, associations, and research institutes — content, membership, dues, and event registration in one place.
+
+> Status: pre-alpha. The v0.1 foundation is in place (Next.js portal, core domain model with migrations, pg-boss worker); feature modules are under active development.
+
+## Why Qingjian
+
+Most academic societies run their daily operations on spreadsheets, chat groups, and paper forms. General-purpose CMS products stop at publishing content, while generic association SaaS is expensive and keeps your member data out of your hands.
+
+Qingjian is built for one very specific job: **the secretariat of a membership-based academic organization**. It combines a public content portal with the four workflows a secretariat actually runs every day:
+
+- **Content portal** — categories, announcements, articles, standalone pages, SEO-ready
+- **Membership** — online applications, review, member records, renewal lifecycle
+- **Dues** — member-type pricing, orders, WeChat Pay / Alipay, bank-transfer reconciliation, renewal reminders
+- **Events** — publishing, registration forms, capacity and waitlist, attendee export
+- **Admin** — role-based access control, audit logs, notifications, system settings
+
+## Design Principles
+
+- **Open source and self-hosted** — your data stays with your organization.
+- **Low-ops first** — one Docker Compose command, tuned for a 2C4G server.
+- **Responsive and mobile-first** — every core workflow works in mobile browsers, including WeChat's built-in browser; the same web app adapts to tablets and desktops, and an app-ready API layer is planned.
+- **Upgrades never lose data** — forward-compatible migrations, automatic pre-upgrade backups.
+- **Fits the local context** — no mandatory third-party cloud services; works with ICP filing, Chinese payment channels, and offline bank-transfer workflows.
+
+## Tech Stack
+
+| Layer | Choice |
+| --- | --- |
+| Framework | Next.js (App Router) |
+| Language | TypeScript (strict) |
+| Database | PostgreSQL |
+| ORM / Migrations | Drizzle ORM + drizzle-kit |
+| Auth | better-auth (self-hosted) |
+| Background jobs | pg-boss |
+| Validation | Zod |
+| Monorepo | pnpm + Turborepo |
+| Deployment | Docker Compose + Caddy |
+
+## Documentation
+
+| Document | Description |
+| --- | --- |
+| [00 Naming and Brand Guide](docs/00_naming_and_brand.md) | Chinese and English names, usage rules, taglines, boilerplate copy |
+| [01 Product Positioning](docs/01_product_positioning.md) | Target users, problem statement, differentiation, non-goals |
+| [02 MVP Scope](docs/02_mvp_scope.md) | Feature list with priorities, user journeys, definition of done |
+| [03 Architecture](docs/03_architecture.md) | Tech stack, repository layout, key decisions, security baseline |
+| [04 Data Model](docs/04_data_model.md) | Core entities, fields, constraints and state machines |
+| [05 Auth and Permissions](docs/05_auth_and_permissions.md) | Login methods, RBAC matrix, session security |
+| [06 Payments and Dues](docs/06_payments_and_dues.md) | Channels, order state machine, validity rules, reconciliation |
+| [07 Deployment and Ops](docs/07_deployment_and_ops.md) | Docker Compose topology, memory budget, upgrade and backup strategy |
+| [08 Multi-device and Responsive Design](docs/08_responsive_and_multidevice.md) | Mobile-first responsive web, WeChat browser support, multi-device behavior |
+| [09 App and Mini-program Plan](docs/09_app_and_miniprogram_plan.md) | Reserved client architecture: Expo (React Native) app, Taro mini-program, shared API contract |
+| [10 Roadmap](docs/10_roadmap.md) | Version milestones and assumptions to validate |
+| [11 Upgrade, Compatibility and Extensibility](docs/11_upgrade_compatibility_and_extensibility.md) | Compatibility contract, deprecation policy, migration discipline, extension boundaries, release gates |
+
+> The design documents under `docs/` are currently written in Simplified Chinese, as the primary audience is Chinese academic societies.
+
+## Getting Started (Development)
+
+Requirements: Node.js ≥ 24, pnpm 12, PostgreSQL 16 (or start a local database with `docker compose up -d postgres`).
+
+```bash
+pnpm install
+cp .env.example .env              # set BETTER_AUTH_SECRET
+ln -sf ../../.env apps/web/.env   # let Next.js read the root .env (copy the file if symlinks are unavailable)
+pnpm db:migrate                   # apply database migrations
+pnpm dev                          # start web (port 3000) and worker together
+```
+
+- First-run setup: open <http://localhost:3000/setup>, pick an organisation type (society / association / institute / other), fill in the site profile and create the admin account; the wizard seeds the matching terminology, homepage section order, default categories and pages
+- CLI alternative for creating an admin: `pnpm --filter @qingjian/web init-admin -- admin@example.com 'ChangeMe123!' '系统管理员'` (does not seed categories or pages)
+- Portal homepage: <http://localhost:3000>; health check: `GET /healthz`
+- Admin console: <http://localhost:3000/login> (edit the site profile or switch organisation type under 系统设置)
+- Web only: `pnpm --filter @qingjian/web dev`
+- Worker only: `pnpm --filter @qingjian/worker dev`
+- Checks: `pnpm typecheck`, `pnpm test`, `pnpm --filter @qingjian/web build`
+
+## Production deployment (Docker Compose)
+
+```bash
+cp .env.production.example .env   # set POSTGRES_PASSWORD, APP_DOMAIN, BETTER_AUTH_SECRET
+bash deploy/scripts/install.sh    # build image, run migrations, start postgres / web / worker / caddy
+# after the first start, open https://<APP_DOMAIN>/setup to finish setup
+```
+
+- Upgrade: `bash deploy/scripts/upgrade.sh` (backup first, then build, migrate and restart)
+- Backup: `bash deploy/scripts/backup.sh` (database + uploads, 7-day retention by default)
+- Restore: `bash deploy/scripts/restore.sh backups/db-<stamp>.dump [backups/uploads-<stamp>.tar.gz]`
+- CLI admin creation: `bash deploy/scripts/init-admin.sh admin@example.org 'ChangeMe123!' '系统管理员'`
+
+## Contributing
+
+Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening an issue or pull request.
+
+## License
+
+Licensed under the [Apache License 2.0](LICENSE).
+
+---
+
+Davey Wong <wgwcko@gmail.com> · https://www.guangweiblog.com

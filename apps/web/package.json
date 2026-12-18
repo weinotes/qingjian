@@ -1,0 +1,33 @@
+{
+  "name": "@qingjian/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev -p 3000",
+    "build": "next build",
+    "start": "next start -p 3000",
+    "typecheck": "tsc --noEmit",
+    "init-admin": "node --env-file-if-exists=../../.env --import tsx scripts/init-admin.ts"
+  },
+  "dependencies": {
+    "@qingjian/config": "workspace:*",
+    "@qingjian/core": "workspace:*",
+    "@qingjian/shared": "workspace:*",
+    "@qingjian/tokens": "workspace:*",
+    "@qingjian/ui": "workspace:*",
+    "better-auth": "^1.7.30",
+    "next": "^16.5.3",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "tsx": "^4.23.16",
+    "typescript": "^7.0.2"
+  }
+}

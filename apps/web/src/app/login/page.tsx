@@ -1,0 +1,67 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { redirect } from "next/navigation";
+
+import { brand } from "@qingjian/shared";
+import { BrandMark } from "@qingjian/ui";
+
+import { getRolesForUser, getSessionUser } from "@/lib/session";
+
+import LoginForm from "./login-form";
+
+export const metadata: Metadata = {
+  title: `登录 · ${brand.fullName}`,
+};
+
+export default async function LoginPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ setup?: string }>;
+}) {
+  const { setup } = await searchParams;
+  const user = await getSessionUser();
+  if (user) {
+    const roles = await getRolesForUser(user.id);
+    redirect(roles.length > 0 ? "/admin" : "/member");
+  }
+
+  return (
+    <main className="flex min-h-dvh flex-col items-center justify-center bg-paper px-5 py-12">
+      <div className="w-full max-w-sm">
+        <div className="flex items-center justify-center gap-3">
+          <BrandMark size={48} />
+          <span className="font-serif-cn text-2xl font-bold tracking-wide">
+            青简
+            <span className="ml-2 text-sm font-semibold tracking-[0.12em] text-bamboo">
+              {brand.name.toUpperCase()}
+            </span>
+          </span>
+        </div>
+        <div className="mt-8 rounded-3xl border border-ink/10 bg-white/70 p-7 shadow-sm">
+          <h1 className="font-serif-cn text-xl font-bold">登录青简</h1>
+          <p className="mt-1.5 text-sm text-ink/60">会员与管理员使用同一入口登录。</p>
+          {setup === "done" ? (
+            <p
+              className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo"
+              role="status"
+            >
+              安装已完成，请使用刚创建的管理员账号登录。
+            </p>
+          ) : null}
+          <LoginForm />
+        </div>
+        <p className="mt-6 text-center text-sm text-ink/60">
+          还没有账号？
+          <Link className="ml-1 font-medium text-bamboo hover:underline" href="/register">
+            注册会员账号
+          </Link>
+        </p>
+        <p className="mt-3 text-center text-sm text-ink/55">
+          <Link className="transition-colors hover:text-ink" href="/">
+            ← 返回青简门户
+          </Link>
+        </p>
+      </div>
+    </main>
+  );
+}

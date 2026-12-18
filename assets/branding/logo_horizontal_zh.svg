@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 340 128" role="img" aria-labelledby="title">
+  <title id="title">青简 · Qingjian</title>
+  <g>
+    <circle cx="64" cy="64" r="60" fill="#0F3D3A"/>
+    <g fill="none" stroke-width="9" stroke-linejoin="round">
+      <rect x="24" y="38" width="52" height="52" rx="8" transform="rotate(45 50 64)" stroke="#F7F3E8"/>
+      <rect x="52" y="38" width="52" height="52" rx="8" transform="rotate(45 78 64)" stroke="#D0654B"/>
+    </g>
+  </g>
+  <text x="154" y="80" font-family="'Songti SC','STSong','Noto Serif CJK SC','Source Han Serif SC',serif" font-size="64" font-weight="700" letter-spacing="4" fill="#0F3D3A">青简</text>
+  <text x="158" y="110" font-family="-apple-system,'Segoe UI','Helvetica Neue',Arial,sans-serif" font-size="23" font-weight="600" letter-spacing="2.5" fill="#2F7D6C">Qingjian</text>
+</svg>

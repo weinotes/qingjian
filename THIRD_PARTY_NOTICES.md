@@ -40,8 +40,8 @@ permissive combinations. Package names, versions and SPDX expressions are kept
 in `THIRD_PARTY_LICENSES.json`; the file is validated in CI against the current
 lockfile.
 
-Current platform-independent production snapshot (2026-12-19): **109 packages**
-— MIT 84, ISC 11, Apache-2.0 8, BSD-3-Clause 2, CC-BY-4.0 1, MIT-0 1,
+Current platform-independent production snapshot (2026-12-19): **108 packages**
+— MIT 83, ISC 11, Apache-2.0 8, BSD-3-Clause 2, CC-BY-4.0 1, MIT-0 1,
 Unlicense 1, and MIT/CC0-1.0 dual-licensed 1. Platform-specific optional native
 binaries are validated on each operating system before filtering, so the
 checked-in inventory and SBOM remain identical on Linux, macOS and Windows.

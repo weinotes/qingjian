@@ -12,7 +12,7 @@
     "build": "turbo build",
     "typecheck": "turbo typecheck",
     "test": "turbo test",
-    "lint": "oxlint apps packages",
+    "lint": "oxlint apps packages scripts",
     "db:generate": "pnpm --filter @qingjian/core db:generate",
     "db:migrate": "pnpm --filter @qingjian/core db:migrate",
     "db:check": "pnpm --filter @qingjian/core exec drizzle-kit check",

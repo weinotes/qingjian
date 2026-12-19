@@ -62,6 +62,9 @@ jobs:
       - name: Check migration metadata
         run: pnpm db:check
 
+      - name: Check production licenses
+        run: pnpm licenses:check
+
       - name: Typecheck
         run: pnpm typecheck
 
@@ -103,3 +106,21 @@ jobs:
 
       - name: Dependency audit
         run: pnpm security:audit
+
+  dco:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+
+      - name: Check DCO sign-off
+        run: >-
+          node scripts/check-dco.mjs
+          "${{ github.event.pull_request.base.sha }}"
+          "${{ github.event.pull_request.head.sha }}"

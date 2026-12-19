@@ -26,6 +26,7 @@ export type SettleOnlinePaymentResult =
   | { status: "not_found" }
   | { status: "amount_mismatch" }
   | { status: "not_payable" }
+  | { status: "trade_conflict" }
   | { status: "failed" };
 
 /**
@@ -45,10 +46,11 @@ export async function settleOnlinePayment(
   if (input.amountFen !== order.amount) return { status: "amount_mismatch" };
 
   const now = new Date();
+  let outcome: "paid" | "already_paid" | "trade_conflict";
   try {
-    await db.transaction(async (tx) => {
+    outcome = await db.transaction(async (tx) => {
       const existing = await tx
-        .select({ id: payment.id })
+        .select({ id: payment.id, orderId: payment.orderId })
         .from(payment)
         .where(
           and(
@@ -56,6 +58,16 @@ export async function settleOnlinePayment(
             eq(payment.channelTradeNo, input.channelTradeNo),
           ),
         );
+      if (existing[0] && existing[0].orderId !== order.id) return "trade_conflict";
+
+      // Atomic claim: only the transaction that flips pending -> paid applies side effects.
+      const updated = await tx
+        .update(feeOrder)
+        .set({ status: "paid", paidAt: now, updatedAt: now })
+        .where(and(eq(feeOrder.id, order.id), eq(feeOrder.status, "pending")))
+        .returning({ id: feeOrder.id });
+      if (updated.length === 0) return "already_paid";
+
       if (existing[0]) {
         await tx
           .update(payment)
@@ -68,22 +80,42 @@ export async function settleOnlinePayment(
           })
           .where(eq(payment.id, existing[0].id));
       } else {
-        await tx.insert(payment).values({
-          id: randomUUID(),
-          orderId: order.id,
-          channel: input.channel,
-          channelTradeNo: input.channelTradeNo,
-          amount: input.amountFen,
-          status: "paid",
-          rawPayload: input.rawPayload,
-          paidAt: now,
-        });
+        const placeholder = await tx
+          .select({ id: payment.id })
+          .from(payment)
+          .where(
+            and(
+              eq(payment.orderId, order.id),
+              eq(payment.channel, input.channel),
+              eq(payment.status, "created"),
+            ),
+          )
+          .limit(1);
+        if (placeholder[0]) {
+          await tx
+            .update(payment)
+            .set({
+              channelTradeNo: input.channelTradeNo,
+              status: "paid",
+              amount: input.amountFen,
+              rawPayload: input.rawPayload,
+              paidAt: now,
+              updatedAt: now,
+            })
+            .where(eq(payment.id, placeholder[0].id));
+        } else {
+          await tx.insert(payment).values({
+            id: randomUUID(),
+            orderId: order.id,
+            channel: input.channel,
+            channelTradeNo: input.channelTradeNo,
+            amount: input.amountFen,
+            status: "paid",
+            rawPayload: input.rawPayload,
+            paidAt: now,
+          });
+        }
       }
-
-      await tx
-        .update(feeOrder)
-        .set({ status: "paid", paidAt: now, updatedAt: now })
-        .where(eq(feeOrder.id, order.id));
 
       if (order.memberId) {
         await tx
@@ -96,11 +128,13 @@ export async function settleOnlinePayment(
           })
           .where(eq(member.id, order.memberId));
       }
+      return "paid";
     });
   } catch (error) {
     console.error("Settle online payment failed", input.orderNo, error);
     return { status: "failed" };
   }
+  if (outcome !== "paid") return { status: outcome };
 
   await writeAudit({
     actorId: null,

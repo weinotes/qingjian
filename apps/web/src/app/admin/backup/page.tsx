@@ -73,7 +73,7 @@ export default async function AdminBackupPage() {
           <div>
             <h2 className="font-serif-cn text-lg font-bold">全量业务数据（JSON）</h2>
             <p className="mt-1 text-xs text-ink/55">
-              包含站点设置、栏目、单页、文章、媒体元数据、会员类型、会员档案、入会申请、会费订单、支付流水、退费与开票记录、活动与报名、通知、账号基础信息、角色与最近 5000 条操作日志。
+              包含站点设置、栏目与内容、媒体元数据、会员档案与附件、分支机构和入会申请、会费订单、支付与对账记录、退费与开票、活动与报名、征文与评审、选举与选票、捐赠、通知模板、Webhook、账号基础信息、角色与最近 5000 条操作日志。
             </p>
           </div>
           <a

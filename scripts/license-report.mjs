@@ -68,8 +68,58 @@ function collectComponents() {
   }
   return [...byKey.values()].sort(
     (left, right) =>
-      left.name.localeCompare(right.name) || left.version.localeCompare(right.version),
+      compareText(left.name, right.name) || compareText(left.version, right.version),
   );
+}
+
+function compareText(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+function collectPlatformSpecificPackageNames() {
+  const lockfilePath = path.join(root, "pnpm-lock.yaml");
+  if (!existsSync(lockfilePath)) return new Set();
+
+  const names = new Set();
+  const lines = readFileSync(lockfilePath, "utf8").split(/\r?\n/);
+  let inPackagesSection = false;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (line === "packages:") {
+      inPackagesSection = true;
+      continue;
+    }
+    if (inPackagesSection && /^\S/.test(line)) {
+      inPackagesSection = false;
+      continue;
+    }
+    if (!inPackagesSection) continue;
+
+    const header = line.match(/^  (?:'([^']+)'|([^\s:][^:]*)):\s*$/);
+    if (!header) continue;
+    const key = header[1] ?? header[2];
+    const versionAt = key.lastIndexOf("@");
+    if (versionAt <= 0) continue;
+
+    let isPlatformSpecific = false;
+    for (let childIndex = index + 1; childIndex < lines.length; childIndex += 1) {
+      const child = lines[childIndex];
+      if (!child.startsWith("    ")) break;
+      if (/^    (?:os|cpu|libc):/.test(child)) {
+        isPlatformSpecific = true;
+        break;
+      }
+    }
+
+    if (isPlatformSpecific) {
+      names.add(key.slice(0, versionAt));
+    }
+  }
+
+  return names;
 }
 
 function isApprovedLgpl(component) {
@@ -99,7 +149,11 @@ function isForbidden(component) {
   );
 }
 
-const components = collectComponents();
+const installedComponents = collectComponents();
+const platformSpecificPackageNames = collectPlatformSpecificPackageNames();
+const components = installedComponents.filter(
+  (component) => !platformSpecificPackageNames.has(component.name),
+);
 const appVersion = JSON.parse(
   readFileSync(path.join(root, "apps/web/package.json"), "utf8"),
 ).version;
@@ -107,6 +161,7 @@ const report = {
   schemaVersion: 1,
   generator: "scripts/license-report.mjs",
   source: "pnpm licenses list --prod --json",
+  platformSpecificOptionalExcluded: true,
   components,
 };
 const serialized = `${JSON.stringify(report, null, 2)}\n`;
@@ -156,7 +211,7 @@ if (writeMode) {
 }
 
 const errors = [];
-const forbidden = components.filter(isForbidden);
+const forbidden = installedComponents.filter(isForbidden);
 for (const component of forbidden) {
   errors.push(`Disallowed license: ${component.name}@${component.version} (${component.license})`);
 }
@@ -199,4 +254,6 @@ const summary = [...counts.entries()]
   .sort(([left], [right]) => left.localeCompare(right))
   .map(([license, count]) => `${license}=${count}`)
   .join(", ");
-console.log(`License policy passed for ${components.length} packages: ${summary}`);
+console.log(
+  `License policy passed for ${installedComponents.length} installed packages; ${components.length} platform-independent components recorded: ${summary}`,
+);

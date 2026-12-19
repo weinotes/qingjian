@@ -1,0 +1,2 @@
+CREATE UNIQUE INDEX "fee_refund_order_id_uq" ON "fee_refund" USING btree ("order_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "invoice_record_order_id_uq" ON "invoice_record" USING btree ("order_id");

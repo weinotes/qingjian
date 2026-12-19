@@ -11,6 +11,7 @@ import { brand } from "@qingjian/shared";
 import { BrandMark } from "@qingjian/ui";
 
 import { getRolesForUser, getSessionUser } from "@/lib/session";
+import { safeNextPath } from "@/lib/auth-login";
 
 import LoginForm from "./login-form";
 
@@ -21,13 +22,17 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ setup?: string; password_changed?: string }>;
+  searchParams: Promise<{ setup?: string; password_changed?: string; next?: string }>;
 }) {
-  const { setup, password_changed } = await searchParams;
+  const { setup, password_changed, next } = await searchParams;
+  const nextPath = safeNextPath(next);
   const user = await getSessionUser();
   if (user) {
     const roles = await getRolesForUser(user.id);
-    redirect(roles.length > 0 ? "/admin" : "/member");
+    const fallback = roles.length > 0 ? "/admin" : "/member";
+    const destination =
+      nextPath && (roles.length > 0 || !nextPath.startsWith("/admin")) ? nextPath : fallback;
+    redirect(destination);
   }
 
   return (
@@ -61,7 +66,7 @@ export default async function LoginPage({
               安装已完成，请使用刚创建的管理员账号登录。
             </p>
           ) : null}
-          <LoginForm />
+          <LoginForm nextPath={nextPath} />
         </div>
         <p className="mt-6 text-center text-sm text-ink/60">
           还没有账号？

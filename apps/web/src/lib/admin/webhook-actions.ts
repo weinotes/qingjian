@@ -5,12 +5,15 @@
 
 "use server";
 
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
   eq,
+  resolveWebhookSecret,
+  sealWebhookSecret,
+  validateWebhookUrl,
   WEBHOOK_EVENTS,
   webhookDelivery,
   webhookEndpoint,
@@ -30,14 +33,9 @@ export async function addWebhookEndpointAction(formData: FormData): Promise<void
   const session = await requireAdmin("settings.manage");
   const rawUrl = field(formData, "url").trim();
   let url: URL;
-  try {
-    url = new URL(rawUrl);
-  } catch {
-    redirect("/admin/webhooks?error=url");
-  }
-  if (url.protocol !== "https:" && url.protocol !== "http:") {
-    redirect("/admin/webhooks?error=url");
-  }
+  const checkedUrl = await validateWebhookUrl(rawUrl);
+  if (!checkedUrl.ok) redirect("/admin/webhooks?error=url");
+  url = checkedUrl.url;
 
   const selected = formData
     .getAll("events")
@@ -47,7 +45,12 @@ export async function addWebhookEndpointAction(formData: FormData): Promise<void
   if (events.length === 0) redirect("/admin/webhooks?error=events");
 
   const providedSecret = field(formData, "secret").trim();
-  const secret = providedSecret || `whsec_${randomBytes(16).toString("hex")}`;
+  if (providedSecret.length < 16 || providedSecret.length > 120) {
+    redirect("/admin/webhooks?error=secret");
+  }
+  const encryptionKey = process.env.BETTER_AUTH_SECRET ?? "";
+  if (!encryptionKey) redirect("/admin/webhooks?error=failed");
+  const secret = sealWebhookSecret(providedSecret, encryptionKey);
 
   const db = getDb();
   const id = randomUUID();
@@ -72,7 +75,7 @@ export async function addWebhookEndpointAction(formData: FormData): Promise<void
   });
 
   revalidatePath("/admin/webhooks");
-  redirect(`/admin/webhooks?ok=added&secret=${encodeURIComponent(secret)}`);
+  redirect("/admin/webhooks?ok=added");
 }
 
 export async function toggleWebhookEndpointAction(formData: FormData): Promise<void> {
@@ -138,14 +141,26 @@ export async function pingWebhookEndpointAction(formData: FormData): Promise<voi
   let statusCode: number | null = null;
   let error: string | null = null;
   try {
-    const response = await fetch(endpoint.url, {
+    const checkedUrl = await validateWebhookUrl(endpoint.url);
+    if (!checkedUrl.ok) throw new Error(checkedUrl.error);
+    const encryptionKey = process.env.BETTER_AUTH_SECRET ?? "";
+    const secret = resolveWebhookSecret(endpoint.secret, encryptionKey);
+    if (!secret) throw new Error("Webhook 签名密钥不可用，请重新创建该 Webhook");
+    if (!endpoint.secret.startsWith("v1.") && encryptionKey) {
+      await db
+        .update(webhookEndpoint)
+        .set({ secret: sealWebhookSecret(secret, encryptionKey), updatedAt: new Date() })
+        .where(eq(webhookEndpoint.id, endpoint.id));
+    }
+    const response = await fetch(checkedUrl.url.toString(), {
       method: "POST",
       headers: {
         "content-type": "application/json",
         "x-qingjian-event": "ping",
-        "x-qingjian-signature": webhookSignatureHeader(endpoint.secret, payload),
+        "x-qingjian-signature": webhookSignatureHeader(secret, payload),
       },
       body: payload,
+      redirect: "error",
       signal: AbortSignal.timeout(8000),
     });
     statusCode = response.status;

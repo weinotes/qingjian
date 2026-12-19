@@ -63,7 +63,7 @@ const channelLabels: Record<string, string> = {
 const errorMessages: Record<string, string> = {
   not_pending: "该订单已不是待支付状态，无法核销。",
   refund_reason: "请填写退费原因（2–300 个字符）。",
-  refund_amount: "退费金额格式不正确，或超过了实收金额。",
+  refund_amount: "退费仅支持按实收金额全额登记，请勿修改金额。",
   refund_no_payment: "未找到该订单的已支付流水，无法登记退费。",
   invoice_title: "请填写发票抬头（不超过 200 个字符）。",
   invoice_state: "开票信息不合法，请检查状态、发票号、税号与备注长度。",
@@ -391,16 +391,13 @@ export default async function AdminOrdersPage({
                         <summary className="cursor-pointer font-medium text-ink/70">退费登记</summary>
                         <form action={registerRefundAction} className="mt-2 grid gap-2 sm:grid-cols-2">
                           <input type="hidden" name="orderId" value={order.id} />
-                          <label className="text-ink/55">
-                            退费金额（元）
-                            <input
-                              name="amount"
-                              required
-                              inputMode="decimal"
-                              defaultValue={(order.amount / 100).toFixed(2)}
-                              className="mt-1 h-9 w-full rounded-lg border border-ink/15 bg-white px-2.5 text-sm outline-none focus:border-bamboo"
-                            />
-                          </label>
+                          <div className="text-ink/55">
+                            退费金额（按实收全额登记）
+                            <input type="hidden" name="amount" value={(order.amount / 100).toFixed(2)} />
+                            <span className="mt-1 flex h-9 w-full items-center rounded-lg border border-ink/10 bg-paper/60 px-2.5 text-sm text-ink/70">
+                              ¥{(order.amount / 100).toFixed(2)}
+                            </span>
+                          </div>
                           <label className="text-ink/55">
                             退费渠道说明（可选）
                             <input
@@ -430,6 +427,9 @@ export default async function AdminOrdersPage({
                               className="mt-1 block w-full text-xs text-ink/70 file:mr-2 file:cursor-pointer file:rounded-full file:border-0 file:bg-ink/10 file:px-3 file:py-1.5 file:text-xs file:font-medium file:text-ink hover:file:bg-ink/15"
                             />
                           </label>
+                          <p className="text-xs leading-relaxed text-ink/50 sm:col-span-2">
+                            退费会将订单与已支付流水置为「已退款」并通知会员；会员有效期不自动回退，如需退会请在会员档案中调整状态。
+                          </p>
                           <div className="sm:col-span-2">
                             <button
                               type="submit"

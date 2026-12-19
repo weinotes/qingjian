@@ -32,9 +32,9 @@ export async function getSessionUser() {
   return session?.user ?? null;
 }
 
-export async function requireUser(): Promise<SessionUser> {
+export async function requireUser(nextPath = "/member"): Promise<SessionUser> {
   const user = await getSessionUser();
-  if (!user) redirect("/login");
+  if (!user) redirect(`/login?next=${encodeURIComponent(nextPath)}`);
   return { id: user.id, name: user.name, email: user.email, image: user.image ?? null };
 }
 
@@ -60,7 +60,7 @@ export async function getAdminSession(): Promise<AdminSession | null> {
 export async function requireAdmin(capability?: Capability): Promise<AdminSession> {
   const session = await getAdminSession();
   if (!session) {
-    redirect("/login");
+    redirect("/login?next=%2Fadmin");
   }
   if (capability && !can(session.roles, capability)) {
     redirect("/admin?denied=1");

@@ -36,13 +36,25 @@ function addDays(days: number): Date {
   return date;
 }
 
+function isLocalHostname(): boolean {
+  const raw = process.env.APP_DOMAIN?.trim() || process.env.PUBLIC_BASE_URL?.trim() || "";
+  if (!raw) return false;
+  let host = raw;
+  try {
+    host = new URL(raw.includes("://") ? raw : `http://${raw}`).hostname;
+  } catch {
+    host = raw.replace(/^[a-z]+:\/\//i, "").split("/")[0] ?? "";
+  }
+  host = host.replace(/^\[|\]$/g, "").toLowerCase();
+  return host === "localhost" || host === "127.0.0.1" || host === "::1";
+}
+
 async function main() {
-  if (
-    process.env.NODE_ENV === "production" &&
-    process.env.QINGJIAN_ALLOW_DEMO_ACCOUNT !== "true"
-  ) {
+  const explicitlyAllowed = process.env.QINGJIAN_ALLOW_DEMO_ACCOUNT === "true";
+  const localNonProduction = process.env.NODE_ENV !== "production" && isLocalHostname();
+  if (!explicitlyAllowed && !localNonProduction) {
     console.error(
-      "Refusing to create the weak demo account in production. Set QINGJIAN_ALLOW_DEMO_ACCOUNT=true only for an isolated demo deployment.",
+      "Refusing to create or reset the weak demo account outside local development. Set QINGJIAN_ALLOW_DEMO_ACCOUNT=true only for an isolated demo deployment, or point APP_DOMAIN at localhost.",
     );
     process.exit(1);
   }

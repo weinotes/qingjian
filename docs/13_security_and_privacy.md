@@ -15,7 +15,7 @@
 - 全站强制 HTTPS（生产 Compose 模板由 Caddy 自动签发与续期证书）；管理后台不单独暴露端口，由反向代理统一入口。
 - 数据库不对外暴露端口（`docker-compose.prod.yml` 中 postgres 无 ports 映射）；数据库密码使用高强度随机值。
 - 登录、注册、签到、支付回调等入口已内置 CSRF/来源校验、Zod 校验、签名验证与幂等处理；不要在反向代理层剥离 `Origin` / `Host` 请求头。
-- 上传文件仅允许白名单类型（图片 + 会员证明材料 PDF），大小上限 5 MB，存储使用随机 UUID 文件名；`/uploads/...` 仅当媒体记录存在时才返回，且带 `X-Content-Type-Options: nosniff`。
+- 上传文件仅允许白名单类型（图片 + 会员证明材料 PDF），大小上限 5 MB，存储使用随机 UUID 文件名；`/uploads/...` 区分公开封面与私有附件，会员材料、征文、支付和退费凭证仅允许本人或对应管理员访问，响应带 `X-Content-Type-Options: nosniff`，私有内容不进入公共缓存。
 - 开放 API 只读且必须携带 `Authorization: Bearer <令牌>`；会员专属内容不会通过 API、RSS、站内搜索或公开页泄露。
 
 ## 3. 个人信息与隐私

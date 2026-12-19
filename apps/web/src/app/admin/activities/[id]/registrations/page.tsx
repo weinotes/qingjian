@@ -25,6 +25,7 @@ import {
 } from "@/lib/admin/activity-registration-actions";
 import { cancelRegistrationAction } from "@/lib/admin/activity-actions";
 import { getDb } from "@/lib/db";
+import { publicBaseUrl } from "@/lib/payments/channels";
 import { requireAdmin } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -79,7 +80,7 @@ export default async function ActivityRegistrationsPage({
     ["confirmed", "attended"].includes(r.registration.status),
   ).length;
   const registrationFields = getActivityRegistrationFields(act.formSchema);
-  const selfCheckinLink = checkinUrl(act.id, process.env.PUBLIC_BASE_URL);
+  const selfCheckinLink = checkinUrl(act.id, publicBaseUrl());
   const checkinQrSvg = await QRCode.toString(selfCheckinLink, {
     type: "svg",
     margin: 1,

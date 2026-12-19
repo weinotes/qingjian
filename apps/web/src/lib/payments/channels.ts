@@ -3,13 +3,11 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { resolveAlipayConfig, resolveWechatPayConfig } from "@qingjian/core";
+import { getAlipayConfig, getWechatPayConfig } from "@/lib/payments/config";
 
-export function getOnlinePaymentAvailability(): { wechat: boolean; alipay: boolean } {
-  return {
-    wechat: Boolean(resolveWechatPayConfig(process.env)),
-    alipay: Boolean(resolveAlipayConfig(process.env)),
-  };
+export async function getOnlinePaymentAvailability(): Promise<{ wechat: boolean; alipay: boolean }> {
+  const [wechat, alipay] = await Promise.all([getWechatPayConfig(), getAlipayConfig()]);
+  return { wechat: Boolean(wechat), alipay: Boolean(alipay) };
 }
 
 export function publicBaseUrl(): string {

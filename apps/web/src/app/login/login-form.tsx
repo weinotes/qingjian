@@ -10,7 +10,7 @@ import { useState, type FormEvent } from "react";
 
 import { buildLoginRequest } from "@/lib/auth-login";
 
-export default function LoginForm() {
+export default function LoginForm({ nextPath }: { nextPath?: string | null }) {
   const router = useRouter();
   const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
@@ -32,7 +32,7 @@ export default function LoginForm() {
         setError("登录失败，请检查账号和密码。");
         return;
       }
-      router.replace("/member");
+      router.replace(nextPath || "/member");
       router.refresh();
     } catch {
       setError("网络异常，请稍后重试。");

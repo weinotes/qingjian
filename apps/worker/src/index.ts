@@ -17,6 +17,7 @@ import {
   auditLog,
   createDb,
   decideReconcileAction,
+  deliverWebhookEvent,
   eq,
   feeOrder,
   gte,
@@ -32,7 +33,9 @@ import {
   queryAlipayTrade,
   queryWechatOrder,
   resolveAlipayConfig,
+  resolveAlipayStored,
   resolveWechatPayConfig,
+  resolveWechatPayStored,
   sendEmailIfConfigured,
   sendSmsIfConfigured,
   selectActivitiesStartingOn,
@@ -265,8 +268,19 @@ async function main() {
       };
       let errorNote: string | null = null;
       try {
-        const wechatConfig = resolveWechatPayConfig(process.env);
-        const alipayConfig = resolveAlipayConfig(process.env);
+        const secret = process.env.BETTER_AUTH_SECRET ?? "";
+        const wechatSetting = (
+          await db.select().from(setting).where(eq(setting.key, "payment.wechat"))
+        )[0];
+        const alipaySetting = (
+          await db.select().from(setting).where(eq(setting.key, "payment.alipay"))
+        )[0];
+        const wechatConfig = wechatSetting
+          ? resolveWechatPayStored(wechatSetting.value, secret)
+          : resolveWechatPayConfig(process.env);
+        const alipayConfig = alipaySetting
+          ? resolveAlipayStored(alipaySetting.value, secret)
+          : resolveAlipayConfig(process.env);
         if (!wechatConfig && !alipayConfig) {
           errorNote = "未配置微信支付或支付宝，跳过对账";
         } else {
@@ -339,8 +353,20 @@ async function main() {
             const now = new Date();
             if (action === "recover") {
               try {
-                await db.transaction(async (tx) => {
-                  await tx
+                const recovered = await db.transaction(async (tx) => {
+                  const claimedOrder = await tx
+                    .update(feeOrder)
+                    .set({ status: "paid", paidAt: now, updatedAt: now })
+                    .where(
+                      and(
+                        eq(feeOrder.id, row.payment.orderId),
+                        eq(feeOrder.status, "pending"),
+                      ),
+                    )
+                    .returning({ id: feeOrder.id });
+                  if (claimedOrder.length === 0) return false;
+
+                  const claimedPayment = await tx
                     .update(payment)
                     .set({
                       status: "paid",
@@ -354,11 +380,13 @@ async function main() {
                       },
                       updatedAt: now,
                     })
-                    .where(eq(payment.id, row.payment.id));
-                  await tx
-                    .update(feeOrder)
-                    .set({ status: "paid", paidAt: now, updatedAt: now })
-                    .where(eq(feeOrder.id, row.payment.orderId));
+                    .where(
+                      and(eq(payment.id, row.payment.id), eq(payment.status, "created")),
+                    )
+                    .returning({ id: payment.id });
+                  if (claimedPayment.length === 0) {
+                    throw new Error("Local payment was concurrently changed");
+                  }
                   if (row.orderMemberId) {
                     await tx
                       .update(member)
@@ -386,8 +414,23 @@ async function main() {
                     body: `订单 ${row.orderNo} 已通过对账确认到账，订单状态已更新。`,
                     link: "/member",
                   });
+                  return true;
                 });
-                summary.recovered++;
+                if (recovered) {
+                  summary.recovered++;
+                  await deliverWebhookEvent(
+                    db,
+                    "order.paid",
+                    {
+                      orderNo: row.orderNo,
+                      amount: row.orderAmount,
+                      channel,
+                      userId: row.orderUserId,
+                      reconciled: true,
+                    },
+                    { secretKey: secret },
+                  );
+                }
               } catch (error) {
                 summary.mismatches.push({
                   orderNo: row.orderNo,

@@ -71,7 +71,7 @@ export default async function MemberOrderDetailPage({
   const orgTerm = getOrgPreset(site.type).terms.shortName;
   const accountName = bankTransfer.accountName || `请联系${orgTerm}秘书处获取`;
   const { bankName, accountNo } = bankTransfer;
-  const availability = getOnlinePaymentAvailability();
+  const availability = await getOnlinePaymentAvailability();
   const wechatPayment = payments.find((item) => item.channel === "wechat" && item.status === "created");
   const wechatCodeUrl =
     (wechatPayment?.rawPayload as { codeUrl?: string } | null)?.codeUrl ?? null;

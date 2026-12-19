@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 const { request, formatDate, formatDateTime } = require("../../utils/api");
 
 Page({

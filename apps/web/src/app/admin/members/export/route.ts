@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { asc, branch, desc, eq, ilike, member, memberType, or, serializeCsv } from "@qingjian/core";
 
 import { getDb } from "@/lib/db";

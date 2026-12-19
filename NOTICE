@@ -1,4 +1,9 @@
 Qingjian
-Copyright 2026 Davey Wong
+Copyright 2026 Davey Wong <wgwcko@gmail.com>
+https://github.com/weinotes/qingjian
 
-This product includes software developed by Davey Wong (https://www.guangweiblog.com).
+This product includes software developed by Davey Wong (https://www.guangweiblog.com)
+and third-party open-source components.
+
+See THIRD_PARTY_NOTICES.md, THIRD_PARTY_LICENSES.json and LICENSE_EXCEPTIONS.md
+for third-party attribution, license texts and documented review exceptions.

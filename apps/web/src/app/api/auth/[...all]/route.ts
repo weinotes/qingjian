@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { getAuth } from "@/lib/auth";
 
 export async function GET(request: Request) {

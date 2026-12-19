@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { createSign, generateKeyPairSync } from "node:crypto";
 import { describe, expect, it } from "vitest";
 

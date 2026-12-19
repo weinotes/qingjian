@@ -1,4 +1,9 @@
 /**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
  * Minimal RFC 4180-style CSV parser: supports quoted fields, escaped quotes,
  * commas/newlines inside quotes, CRLF or LF line endings and a UTF-8 BOM.
  */

@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { parseServerEnv } from "@qingjian/config";
 import { createDb, type Database } from "@qingjian/core";
 

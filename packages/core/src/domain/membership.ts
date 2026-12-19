@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 const DATE_ONLY = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 function parseDateOnly(value: string): Date {

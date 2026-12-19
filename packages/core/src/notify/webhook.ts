@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import { createHmac } from "node:crypto";
 
 export const WEBHOOK_EVENTS = [

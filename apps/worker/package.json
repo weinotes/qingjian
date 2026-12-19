@@ -2,6 +2,8 @@
   "name": "@qingjian/worker",
   "version": "0.2.0",
   "private": true,
+  "license": "Apache-2.0",
+  "author": "Davey Wong <wgwcko@gmail.com>",
   "type": "module",
   "scripts": {
     "dev": "node --env-file-if-exists=../../.env --import tsx --watch src/index.ts",

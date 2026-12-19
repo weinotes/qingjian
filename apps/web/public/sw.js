@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 /* 青简 PWA 离线壳：仅缓存离线兜底页与静态图标，不缓存任何登录态页面。 */
 const CACHE_NAME = "qingjian-shell-v1";
 const OFFLINE_URL = "/offline";

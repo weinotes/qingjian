@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 export const ORG_TYPES = ["society", "association", "institute", "other"] as const;
 
 export type OrgType = (typeof ORG_TYPES)[number];

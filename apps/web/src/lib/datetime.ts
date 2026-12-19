@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 export function toDateTimeLocalValue(date: Date | null | undefined): string {
   if (!date) return "";
   const formatted = new Intl.DateTimeFormat("sv-SE", {

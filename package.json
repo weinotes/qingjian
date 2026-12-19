@@ -1,6 +1,8 @@
 {
   "name": "qingjian",
   "private": true,
+  "license": "Apache-2.0",
+  "author": "Davey Wong <wgwcko@gmail.com>",
   "packageManager": "pnpm@12.16.1",
   "engines": {
     "node": ">=24"
@@ -14,6 +16,8 @@
     "db:generate": "pnpm --filter @qingjian/core db:generate",
     "db:migrate": "pnpm --filter @qingjian/core db:migrate",
     "db:check": "pnpm --filter @qingjian/core exec drizzle-kit check",
+    "licenses:report": "node scripts/license-report.mjs --write",
+    "licenses:check": "node scripts/license-report.mjs --check",
     "security:audit": "pnpm audit --registry=https://registry.npmjs.org --audit-level high"
   },
   "devDependencies": {

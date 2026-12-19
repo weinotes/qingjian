@@ -1,3 +1,6 @@
+# Copyright 2026 Davey Wong <wgwcko@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
 # syntax=docker/dockerfile:1
 FROM node:24-alpine AS base
 ENV PNPM_HOME="/pnpm" \

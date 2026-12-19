@@ -2,6 +2,8 @@
   "name": "@qingjian/web",
   "version": "0.2.0",
   "private": true,
+  "license": "Apache-2.0",
+  "author": "Davey Wong <wgwcko@gmail.com>",
   "scripts": {
     "dev": "next dev -p 3000",
     "build": "next build",

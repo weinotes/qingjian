@@ -1,4 +1,9 @@
 /**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+/**
  * Pure domain layer: safe to import from client components because it never
  * pulls in the database driver or the SMTP transport.
  */

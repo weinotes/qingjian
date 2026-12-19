@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 import type { Metadata } from "next";
 
 import { desc, eq, WEBHOOK_EVENTS, webhookDelivery, webhookEndpoint } from "@qingjian/core";

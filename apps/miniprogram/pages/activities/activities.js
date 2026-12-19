@@ -1,3 +1,8 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
 const { request, formatDateTime } = require("../../utils/api");
 
 const MODE_LABELS = { offline: "线下", online: "线上", hybrid: "线上 + 线下" };

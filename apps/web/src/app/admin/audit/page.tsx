@@ -28,6 +28,8 @@ const actionLabels: Record<string, string> = {
   "webhook.endpoint_delete": "删除 Webhook",
   "webhook.test": "发送 Webhook 测试",
   "settings.update_org_profile": "更新站点设置",
+  "payment.settings_update": "更新支付设置",
+  "payment.settings_clear": "清除支付设置",
   "admin.create": "创建管理员",
   "admin.role.grant": "授予管理员角色",
   "admin.role.revoke": "移除管理员角色",

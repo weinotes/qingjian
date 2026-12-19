@@ -21,7 +21,10 @@ components:
     include the LGPL license text and source link.
   - Users must be able to replace or relink the shared library as required by
     LGPL-3.0-or-later.
-  - The generated SBOM and `THIRD_PARTY_LICENSES.json` must list the package.
+  - `pnpm licenses:check` validates the installed platform package before the
+    deterministic cross-platform inventory filters OS-specific binaries.
+  - The generated release SBOM and `THIRD_PARTY_NOTICES.md` must retain this
+    attribution.
   - Re-review before a `v1.0.0` release and whenever `sharp` or Next.js is
     upgraded.
 

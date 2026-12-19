@@ -10,19 +10,17 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 
 import {
-  and,
   buildAlipayPagePayUrl,
   createWechatNativeOrder,
   eq,
   feeOrder,
   payment,
-  resolveAlipayConfig,
-  resolveWechatPayConfig,
 } from "@qingjian/core";
 
 import { writeAudit } from "@/lib/audit";
 import { getDb } from "@/lib/db";
 import { publicBaseUrl } from "@/lib/payments/channels";
+import { getAlipayConfig, getWechatPayConfig } from "@/lib/payments/config";
 import { requireUser } from "@/lib/session";
 
 function field(formData: FormData, key: string): string {
@@ -44,7 +42,7 @@ async function loadOwnedPendingOrder(orderId: string) {
 export async function startWechatNativePaymentAction(formData: FormData): Promise<void> {
   const orderId = field(formData, "orderId").trim();
   const { user, db, order } = await loadOwnedPendingOrder(orderId);
-  const config = resolveWechatPayConfig(process.env);
+  const config = await getWechatPayConfig();
   if (!config) redirect(`/member/orders/${orderId}?error=wechat_unavailable`);
 
   const notifyUrl = config.notifyUrl || `${publicBaseUrl()}/api/payments/callback/wechat`;
@@ -60,24 +58,10 @@ export async function startWechatNativePaymentAction(formData: FormData): Promis
   }
 
   const channelTradeNo = `WX-${order.orderNo}`;
-  const existing = await db
-    .select({ id: payment.id })
-    .from(payment)
-    .where(
-      and(
-        eq(payment.orderId, order.id),
-        eq(payment.channel, "wechat"),
-        eq(payment.channelTradeNo, channelTradeNo),
-      ),
-    );
   const rawPayload = { orderNo: order.orderNo, codeUrl: result.codeUrl };
-  if (existing[0]) {
-    await db
-      .update(payment)
-      .set({ status: "created", amount: order.amount, rawPayload, updatedAt: new Date() })
-      .where(eq(payment.id, existing[0].id));
-  } else {
-    await db.insert(payment).values({
+  await db
+    .insert(payment)
+    .values({
       id: randomUUID(),
       orderId: order.id,
       channel: "wechat",
@@ -85,8 +69,11 @@ export async function startWechatNativePaymentAction(formData: FormData): Promis
       amount: order.amount,
       status: "created",
       rawPayload,
+    })
+    .onConflictDoUpdate({
+      target: [payment.channel, payment.channelTradeNo],
+      set: { status: "created", amount: order.amount, rawPayload, updatedAt: new Date() },
     });
-  }
 
   await writeAudit({
     actorId: user.id,
@@ -104,7 +91,7 @@ export async function startWechatNativePaymentAction(formData: FormData): Promis
 export async function startAlipayPaymentAction(formData: FormData): Promise<void> {
   const orderId = field(formData, "orderId").trim();
   const { user, db, order } = await loadOwnedPendingOrder(orderId);
-  const config = resolveAlipayConfig(process.env);
+  const config = await getAlipayConfig();
   if (!config) redirect(`/member/orders/${orderId}?error=alipay_unavailable`);
 
   const base = publicBaseUrl();
@@ -117,32 +104,22 @@ export async function startAlipayPaymentAction(formData: FormData): Promise<void
   });
 
   const channelTradeNo = `ALI-${order.orderNo}`;
-  const existing = await db
-    .select({ id: payment.id })
-    .from(payment)
-    .where(
-      and(
-        eq(payment.orderId, order.id),
-        eq(payment.channel, "alipay"),
-        eq(payment.channelTradeNo, channelTradeNo),
-      ),
-    );
-  if (existing[0]) {
-    await db
-      .update(payment)
-      .set({ status: "created", amount: order.amount, updatedAt: new Date() })
-      .where(eq(payment.id, existing[0].id));
-  } else {
-    await db.insert(payment).values({
+  const rawPayload = { orderNo: order.orderNo };
+  await db
+    .insert(payment)
+    .values({
       id: randomUUID(),
       orderId: order.id,
       channel: "alipay",
       channelTradeNo,
       amount: order.amount,
       status: "created",
-      rawPayload: { orderNo: order.orderNo },
+      rawPayload,
+    })
+    .onConflictDoUpdate({
+      target: [payment.channel, payment.channelTradeNo],
+      set: { status: "created", amount: order.amount, rawPayload, updatedAt: new Date() },
     });
-  }
 
   await writeAudit({
     actorId: user.id,

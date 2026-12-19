@@ -13,7 +13,6 @@ import {
   and,
   eq,
   feeOrder,
-  feeRefund,
   invoiceRecord,
   parseYuanToFen,
   payment,
@@ -21,7 +20,9 @@ import {
 
 import { writeAudit } from "@/lib/audit";
 import { getDb } from "@/lib/db";
-import { storeImageUpload } from "@/lib/media-store";
+import { discardMedia, storeImageUpload } from "@/lib/media-store";
+import { notifyUser } from "@/lib/notify";
+import { refundPayment } from "@/lib/payments/refund";
 import { requireAdmin } from "@/lib/session";
 
 function field(formData: FormData, key: string): string {
@@ -62,7 +63,7 @@ export async function registerRefundAction(formData: FormData): Promise<void> {
     .where(and(eq(payment.orderId, order.id), eq(payment.status, "paid")));
   const paid = paidRows[0];
   if (!paid) redirect("/admin/orders?error=refund_no_payment");
-  if (amountFen > paid.amount) redirect("/admin/orders?error=refund_amount");
+  if (amountFen !== paid.amount) redirect("/admin/orders?error=refund_amount");
 
   const proof = formData.get("proof");
   let proofMediaId: string | null = null;
@@ -72,32 +73,21 @@ export async function registerRefundAction(formData: FormData): Promise<void> {
     proofMediaId = stored.media.id;
   }
 
-  const now = new Date();
-  try {
-    await db.transaction(async (tx) => {
-      await tx.insert(feeRefund).values({
-        id: randomUUID(),
-        orderId: order.id,
-        paymentId: paid.id,
-        amount: amountFen,
-        reason,
-        channelNote: nullable(channelNote),
-        proofMediaId,
-        operatorId: session.user.id,
-        refundedAt: now,
-      });
-      await tx
-        .update(payment)
-        .set({ status: "refunded", updatedAt: now })
-        .where(eq(payment.id, paid.id));
-      await tx
-        .update(feeOrder)
-        .set({ status: "refunded", updatedAt: now })
-        .where(eq(feeOrder.id, order.id));
-    });
-  } catch (error) {
-    console.error("Register refund failed", error);
-    redirect("/admin/orders?error=failed");
+  const result = await refundPayment({
+    orderId: order.id,
+    amountFen,
+    reason,
+    channelNote: nullable(channelNote),
+    proofMediaId,
+    operatorId: session.user.id,
+  });
+  if (result.status !== "refunded") {
+    if (proofMediaId) await discardMedia(proofMediaId);
+    if (result.status === "not_found") redirect("/admin/orders");
+    if (result.status === "no_payment") redirect("/admin/orders?error=refund_no_payment");
+    if (result.status === "amount_mismatch") redirect("/admin/orders?error=refund_amount");
+    if (result.status === "failed") redirect("/admin/orders?error=failed");
+    redirect("/admin/orders?error=not_paid");
   }
 
   await writeAudit({
@@ -106,6 +96,14 @@ export async function registerRefundAction(formData: FormData): Promise<void> {
     targetType: "fee_order",
     targetId: order.id,
     diff: { orderNo: order.orderNo, amount: amountFen, reason, hasProof: Boolean(proofMediaId) },
+  });
+
+  await notifyUser({
+    userId: order.userId,
+    type: "system",
+    title: "会费订单已登记退费",
+    body: `订单 ${order.orderNo} 已登记退费 ¥${(amountFen / 100).toFixed(2)}（原因：${reason}）。退款到账时间以实际渠道为准。`,
+    link: "/member/orders",
   });
 
   revalidatePath("/admin/orders");
@@ -138,7 +136,7 @@ export async function recordInvoiceAction(formData: FormData): Promise<void> {
   if (order.status !== "paid") redirect("/admin/orders?error=invoice_not_paid");
 
   const existingRows = await db
-    .select({ id: invoiceRecord.id, issuedAt: invoiceRecord.issuedAt })
+    .select({ issuedAt: invoiceRecord.issuedAt })
     .from(invoiceRecord)
     .where(eq(invoiceRecord.orderId, order.id));
   const existing = existingRows[0];
@@ -146,22 +144,9 @@ export async function recordInvoiceAction(formData: FormData): Promise<void> {
   const issuedAt = status === "issued" ? (existing?.issuedAt ?? now) : null;
 
   try {
-    if (existing) {
-      await db
-        .update(invoiceRecord)
-        .set({
-          title,
-          taxNo: nullable(taxNo),
-          status: status as "not_required" | "pending" | "issued",
-          invoiceNo: nullable(invoiceNo),
-          issuedAt,
-          remark: nullable(remark),
-          operatorId: session.user.id,
-          updatedAt: now,
-        })
-        .where(eq(invoiceRecord.id, existing.id));
-    } else {
-      await db.insert(invoiceRecord).values({
+    await db
+      .insert(invoiceRecord)
+      .values({
         id: randomUUID(),
         orderId: order.id,
         title,
@@ -171,8 +156,20 @@ export async function recordInvoiceAction(formData: FormData): Promise<void> {
         issuedAt,
         remark: nullable(remark),
         operatorId: session.user.id,
+      })
+      .onConflictDoUpdate({
+        target: invoiceRecord.orderId,
+        set: {
+          title,
+          taxNo: nullable(taxNo),
+          status: status as "not_required" | "pending" | "issued",
+          invoiceNo: nullable(invoiceNo),
+          issuedAt,
+          remark: nullable(remark),
+          operatorId: session.user.id,
+          updatedAt: now,
+        },
       });
-    }
   } catch (error) {
     console.error("Record invoice failed", error);
     redirect("/admin/orders?error=failed");

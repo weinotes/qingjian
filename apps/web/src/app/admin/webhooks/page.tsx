@@ -33,10 +33,10 @@ const subscribableEvents = WEBHOOK_EVENTS.filter((event) => event !== "ping");
 export default async function AdminWebhooksPage({
   searchParams,
 }: {
-  searchParams: Promise<{ ok?: string; error?: string; secret?: string }>;
+  searchParams: Promise<{ ok?: string; error?: string }>;
 }) {
   await requireAdmin("settings.manage");
-  const { ok, error, secret } = await searchParams;
+  const { ok, error } = await searchParams;
   const db = getDb();
   const [endpoints, deliveries] = await Promise.all([
     db.select().from(webhookEndpoint).orderBy(desc(webhookEndpoint.createdAt)),
@@ -59,13 +59,7 @@ export default async function AdminWebhooksPage({
         <code className="rounded bg-ink/5 px-1">X-Qingjian-Signature: sha256=HMAC(secret, body)</code>，接收方据此验签。
       </p>
 
-      {ok === "added" && secret ? (
-        <div className="mt-4 rounded-xl bg-bamboo/10 px-4 py-3 text-sm text-bamboo" role="status">
-          <p>Webhook 已添加。签名密钥：</p>
-          <code className="mt-1 block break-all rounded-lg bg-white/70 px-3 py-2 text-xs text-ink">{secret}</code>
-        </div>
-      ) : null}
-      {ok === "added" && !secret ? (
+      {ok === "added" ? (
         <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo">Webhook 已添加。</p>
       ) : null}
       {ok === "toggled" ? (
@@ -85,10 +79,12 @@ export default async function AdminWebhooksPage({
       {error ? (
         <p className="mt-4 rounded-xl bg-cinnabar/10 px-4 py-2.5 text-sm text-cinnabar" role="alert">
           {error === "url"
-            ? "请填写合法的 http(s) 地址。"
-            : error === "events"
-              ? "请至少勾选一个订阅事件。"
-              : "操作失败，请稍后重试。"}
+            ? "请填写合法的公网 http(s) 地址，不能使用本机、内网或保留地址。"
+            : error === "secret"
+              ? "请填写 16–120 个字符的签名密钥。"
+              : error === "events"
+                ? "请至少勾选一个订阅事件。"
+                : "操作失败，请稍后重试。"}
         </p>
       ) : null}
 
@@ -106,11 +102,14 @@ export default async function AdminWebhooksPage({
               />
             </label>
             <label className="text-xs text-ink/55">
-              签名密钥（可选，留空自动生成）
+              签名密钥（必填，16–120 个字符）
               <input
                 name="secret"
+                required
+                minLength={16}
                 maxLength={120}
-                placeholder="例如：whsec_xxx"
+                autoComplete="new-password"
+                placeholder="请输入仅在接收端和本站保存的共享密钥"
                 className="mt-1 h-10 w-full rounded-xl border border-ink/15 bg-white px-3 text-sm text-ink outline-none focus:border-bamboo"
               />
             </label>

@@ -5,10 +5,10 @@
 
 import {
   decryptWechatResource,
-  resolveWechatPayConfig,
   verifyWechatCallbackSignature,
 } from "@qingjian/core";
 
+import { getWechatPayConfig } from "@/lib/payments/config";
 import { settleOnlinePayment } from "@/lib/payments/settle";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +26,7 @@ interface WechatTransaction {
 }
 
 export async function POST(request: Request) {
-  const config = resolveWechatPayConfig(process.env);
+  const config = await getWechatPayConfig();
   if (!config) {
     return Response.json({ code: "FAIL", message: "wechat pay not configured" }, { status: 503 });
   }

@@ -33,7 +33,9 @@ pnpm-debug.log*
 .vscode/
 
 # Local data
-uploads/
+/data/
+/apps/web/data/
+/uploads/
 backups/
 *.dump
 *.sql

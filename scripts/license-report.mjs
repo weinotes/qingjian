@@ -79,6 +79,12 @@ function isApprovedLgpl(component) {
   );
 }
 
+function isPlatformSpecificOptional(name) {
+  return /(?:^|[/-])(?:android|darwin|freebsd|linux|linuxmusl|win32)[/-](?:x64|arm64|arm|ia32|ppc64|s390x|riscv64|mips64el|loong64|64)(?:[/-]|$)/i.test(
+    name,
+  );
+}
+
 function licenseTokens(expression) {
   return expression
     .toUpperCase()
@@ -99,7 +105,10 @@ function isForbidden(component) {
   );
 }
 
-const components = collectComponents();
+const installedComponents = collectComponents();
+const components = installedComponents.filter(
+  (component) => !isPlatformSpecificOptional(component.name),
+);
 const appVersion = JSON.parse(
   readFileSync(path.join(root, "apps/web/package.json"), "utf8"),
 ).version;
@@ -107,6 +116,7 @@ const report = {
   schemaVersion: 1,
   generator: "scripts/license-report.mjs",
   source: "pnpm licenses list --prod --json",
+  platformSpecificOptionalExcluded: true,
   components,
 };
 const serialized = `${JSON.stringify(report, null, 2)}\n`;
@@ -156,7 +166,7 @@ if (writeMode) {
 }
 
 const errors = [];
-const forbidden = components.filter(isForbidden);
+const forbidden = installedComponents.filter(isForbidden);
 for (const component of forbidden) {
   errors.push(`Disallowed license: ${component.name}@${component.version} (${component.license})`);
 }
@@ -199,4 +209,6 @@ const summary = [...counts.entries()]
   .sort(([left], [right]) => left.localeCompare(right))
   .map(([license, count]) => `${license}=${count}`)
   .join(", ");
-console.log(`License policy passed for ${components.length} packages: ${summary}`);
+console.log(
+  `License policy passed for ${installedComponents.length} installed packages; ${components.length} platform-independent components recorded: ${summary}`,
+);

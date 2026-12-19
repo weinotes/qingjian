@@ -92,6 +92,13 @@
       "when": 1797677945077,
       "tag": "0012_username_login",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797680257864,
+      "tag": "0013_financial_uniqueness",
+      "breakpoints": true
     }
   ]
 }

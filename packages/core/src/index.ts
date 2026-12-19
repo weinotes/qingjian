@@ -47,3 +47,4 @@ export * from "./notify/webhook";
 export * from "./payments/wechat";
 export * from "./payments/alipay";
 export * from "./payments/reconcile";
+export * from "./payments/settings";

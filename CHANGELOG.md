@@ -13,19 +13,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Username login through the official better-auth username plugin, while keeping email/password login compatible; the idempotent `seed-demo` script now creates or resets the super-admin demo credentials to `admin` / `admin888` in non-production environments
 - Open-source legal baseline: canonical maintainer record in `AUTHORS`, Apache-2.0 and author metadata in every workspace `package.json`, SPDX/copyright headers across source and configuration files, a deterministic third-party inventory in `THIRD_PARTY_LICENSES.json`, and a CycloneDX 1.5 snapshot in `SBOM.cdx.json`
-- License compliance policy (`pnpm licenses:check`) covering 115 production packages plus `THIRD_PARTY_NOTICES.md` and `LICENSE_EXCEPTIONS.md`; documents LGPL-3.0-or-later libvips obligations and CC-BY-4.0 attribution for caniuse-lite while rejecting GPL/AGPL/unknown licenses
+- License compliance policy (`pnpm licenses:check`) covering all production packages plus `THIRD_PARTY_NOTICES.md` and `LICENSE_EXCEPTIONS.md`; documents LGPL-3.0-or-later libvips obligations and CC-BY-4.0 attribution for caniuse-lite while rejecting GPL/AGPL/unknown licenses and producing a platform-stable inventory
 - Community governance files: `SUPPORT.md`, `GOVERNANCE.md`, `CODEOWNERS`, issue forms, pull request template, Dependabot, `.gitattributes`, local pre-commit hooks and DCO verification
 - GitHub supply-chain workflows: CodeQL, Dependency Review, OpenSSF Scorecard and a signed-tag release pipeline producing source archives, CycloneDX SBOM, SHA256SUMS, provenance attestations and Sigstore signatures
 - README badges and documentation links for CI, CodeQL, Scorecard, releases, license, governance, support and third-party notices
+- Admin console left-right layout: sticky grouped sidebar navigation on desktop (概览 / 内容 / 会员 / 财务 / 活动与治理 / 系统, permission filtered) and a slide-over drawer with a hamburger toggle on narrow screens; active state rules unchanged
+- Admin 支付设置 page (`/admin/payments`, `settings.manage`): configure and enable/disable WeChat Pay V3 and Alipay in the console; secrets are sealed with AES-256-GCM derived from `BETTER_AUTH_SECRET`, never echoed back or written to audit logs; saved database settings take precedence over `WECHAT_PAY_*` / `ALIPAY_*` environment variables and can be cleared to fall back to env (web callback routes, member payment actions and worker reconciliation all read the effective config)
+- Signed member card verification: the member card QR now encodes a signed `/verify` link; staff scanning it see live membership status (valid / expired / suspended / resigned) without contact details; forged or tampered links are rejected
+- Check-in QR tokens now carry a 7-day expiry (`exp.hmac`), and `seed-demo` refuses to create or reset the weak demo administrator unless running locally (`APP_DOMAIN` localhost) or `QINGJIAN_ALLOW_DEMO_ACCOUNT=true`
+- Audit log now records the request IP (`x-forwarded-for` / `x-real-ip`); sitemap includes activities, calls for papers, elections and the public member directory when enabled; route-guard tests fail CI if an admin page/route, `/api/v1` route or server action loses its authorization check
 
 ### Changed
 
 - Adopted Contributor Covenant 2.1, aligned the security acknowledgment target to 24 hours, standardized code comments to English, and documented DCO sign-off requirements for future contributions
 - Corrected README, payment documentation and architecture documentation to match the implemented v0.2 payment and worker features
+- Recorded the product decisions to skip plugin / theme ecosystems, multi-language and multi-site in `docs/01`, `docs/02`, `docs/03`, `docs/10` and `docs/11`: new features ship in official releases for users to upgrade into, the UI stays Chinese-only for now, and a single deployment serves a single organisation with committees deploying their own independent backends
 
 ### Fixed
 
 - Removed static key-shaped fixtures from payment tests so history-wide gitleaks scanning passes without suppressing the rule
+- Tracked the `/uploads/[...path]` route after narrowing the overly broad `uploads/` ignore rule, and enforced owner/role authorization plus `private, no-store` caching for member attachments, paper files, payment proofs and member-only covers
+- Online payment settlement now reuses the order's pending channel entry instead of creating a second payment row; refunds and invoices use atomic order claims and one-record unique constraints
+- Election vote replacement is serialized per election and user with a transaction lock and revalidates eligibility inside the transaction
+- Worker reconciliation now claims the order atomically and emits the `order.paid` Webhook; JSON backups cover every business table and have a static coverage test
+- Webhook endpoints reject loopback/private/link-local targets at creation and dispatch, block redirects, encrypt signing secrets at rest, stop exposing secrets in URLs, and deliver to endpoints in parallel
+- QR check-in is confirmed through a POST action, restricted to a documented time window and uses an absolute URL; login honors safe internal `next` paths; demo hostname detection handles IPv6 loopback
+- Production license inventory filters platform-specific optional binaries for Linux/macOS/Windows consistency while still validating every installed package before filtering
+- Online payment settlement (`settleOnlinePayment`) now claims the order with an atomic conditional update inside the transaction, so racing callbacks or reconciliation recovery apply payment, membership extension, audit, notification and webhook only once (covered by a database-backed concurrency test)
+- Refund registration is restricted to the full paid amount (the admin form no longer accepts arbitrary amounts), marks order and payment refunded consistently, notifies the member with an in-app `system` notification and states that membership validity is not rolled back automatically
+- Offline payment confirmation, online payment settlement and refund rules are documented alongside the aligned 后置 scope list in `docs/02_mvp_scope.md`
 
 ## [0.2.0] - 2026-12-19
 

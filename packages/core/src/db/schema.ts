@@ -305,22 +305,26 @@ export const payment = pgTable(
 
 // --- P1 tables (schema frozen when the P1 features ship) -------------------------
 
-export const feeRefund = pgTable("fee_refund", {
-  id: text("id").primaryKey(),
-  orderId: text("order_id")
-    .notNull()
-    .references(() => feeOrder.id, { onDelete: "restrict" }),
-  paymentId: text("payment_id")
-    .notNull()
-    .references(() => payment.id, { onDelete: "restrict" }),
-  amount: integer("amount").notNull(),
-  reason: text("reason"),
-  channelNote: text("channel_note"),
-  proofMediaId: text("proof_media_id").references(() => media.id, { onDelete: "set null" }),
-  operatorId: text("operator_id").references(() => user.id, { onDelete: "set null" }),
-  refundedAt: timestamp("refunded_at", { withTimezone: true, mode: "date" }),
-  createdAt: createdAt(),
-});
+export const feeRefund = pgTable(
+  "fee_refund",
+  {
+    id: text("id").primaryKey(),
+    orderId: text("order_id")
+      .notNull()
+      .references(() => feeOrder.id, { onDelete: "restrict" }),
+    paymentId: text("payment_id")
+      .notNull()
+      .references(() => payment.id, { onDelete: "restrict" }),
+    amount: integer("amount").notNull(),
+    reason: text("reason"),
+    channelNote: text("channel_note"),
+    proofMediaId: text("proof_media_id").references(() => media.id, { onDelete: "set null" }),
+    operatorId: text("operator_id").references(() => user.id, { onDelete: "set null" }),
+    refundedAt: timestamp("refunded_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+  },
+  (t) => [uniqueIndex("fee_refund_order_id_uq").on(t.orderId)],
+);
 
 export const invoiceRecord = pgTable(
   "invoice_record",
@@ -340,6 +344,7 @@ export const invoiceRecord = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [
+    uniqueIndex("invoice_record_order_id_uq").on(t.orderId),
     check("invoice_record_status_check", sql`${t.status} in ('not_required','pending','issued')`),
   ],
 );

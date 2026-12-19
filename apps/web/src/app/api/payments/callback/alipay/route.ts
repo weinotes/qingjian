@@ -3,14 +3,15 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { resolveAlipayConfig, verifyAlipayNotify } from "@qingjian/core";
+import { verifyAlipayNotify } from "@qingjian/core";
 
+import { getAlipayConfig } from "@/lib/payments/config";
 import { settleOnlinePayment } from "@/lib/payments/settle";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: Request) {
-  const config = resolveAlipayConfig(process.env);
+  const config = await getAlipayConfig();
   if (!config) return new Response("failure", { status: 503 });
 
   const raw = await request.text();

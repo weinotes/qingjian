@@ -15,15 +15,9 @@ import {
   buildFallbackSlug,
   election,
   electionCandidate,
-  electionVote,
   eq,
-  inArray,
-  isElectionVotingOpen,
-  isEligibleVoter,
   isValidSlug,
-  member,
   slugifyAscii,
-  validateBallotSelection,
 } from "@qingjian/core";
 
 import type { ActionState } from "@/lib/admin/action-state";
@@ -32,6 +26,8 @@ import { parseDateTimeLocal } from "@/lib/datetime";
 import { getDb } from "@/lib/db";
 import { requireAdmin, requireUser } from "@/lib/session";
 
+import { castBallot } from "./voting";
+
 function field(formData: FormData, key: string): string {
   const value = formData.get(key);
   return typeof value === "string" ? value : "";
@@ -39,10 +35,6 @@ function field(formData: FormData, key: string): string {
 
 function nullable(value: string | undefined): string | null {
   return value && value.length > 0 ? value : null;
-}
-
-function todayShanghai(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
 }
 
 const electionSchema = z.object({
@@ -233,65 +225,20 @@ export async function castVoteAction(
   const electionId = field(formData, "electionId").trim();
   if (!electionId) return { error: "选举参数无效" };
 
-  const db = getDb();
-  const electionRows = await db.select().from(election).where(eq(election.id, electionId));
-  const round = electionRows[0];
-  if (!round) return { error: "选举不存在" };
-  if (!isElectionVotingOpen(round)) return { error: "当前不在投票时间内" };
-
-  const memberRows = await db
-    .select({ status: member.status, validUntil: member.validUntil })
-    .from(member)
-    .where(eq(member.userId, user.id));
-  if (!isEligibleVoter(memberRows[0], todayShanghai())) {
-    return { error: "只有有效会员可以参与投票，请先完成入会或续费。" };
-  }
-
   const candidateIds = formData
     .getAll("candidate")
     .filter((value): value is string => typeof value === "string" && value.length > 0);
-  const selectionError = validateBallotSelection(candidateIds, round.maxChoices);
-  if (selectionError) return { error: selectionError };
-
-  const uniqueIds = [...new Set(candidateIds)];
-  const validCandidates = await db
-    .select({ id: electionCandidate.id })
-    .from(electionCandidate)
-    .where(
-      and(eq(electionCandidate.electionId, round.id), inArray(electionCandidate.id, uniqueIds)),
-    );
-  if (validCandidates.length !== uniqueIds.length) {
-    return { error: "所选候选人无效，请刷新页面后重试。" };
-  }
-
-  const now = new Date();
-  try {
-    await db.transaction(async (tx) => {
-      await tx
-        .delete(electionVote)
-        .where(and(eq(electionVote.electionId, round.id), eq(electionVote.userId, user.id)));
-      await tx.insert(electionVote).values(
-        uniqueIds.map((candidateId) => ({
-          id: randomUUID(),
-          electionId: round.id,
-          userId: user.id,
-          candidateId,
-          createdAt: now,
-        })),
-      );
-    });
-  } catch {
-    return { error: "提交选票失败，请稍后重试。" };
-  }
+  const result = await castBallot({ electionId, userId: user.id, candidateIds });
+  if (result.status !== "voted") return { error: result.error };
 
   await writeAudit({
     actorId: user.id,
     action: "election.vote",
     targetType: "election",
-    targetId: round.id,
-    diff: { slug: round.slug, choices: uniqueIds.length },
+    targetId: electionId,
+    diff: { slug: result.slug, choices: result.choiceCount },
   });
 
-  revalidatePath(`/elections/${round.slug}`);
-  redirect(`/elections/${round.slug}?voted=1`);
+  revalidatePath(`/elections/${result.slug}`);
+  redirect(`/elections/${result.slug}?voted=1`);
 }

@@ -21,3 +21,11 @@ export function buildLoginRequest(account: string, password: string): LoginReque
     body: { username: identifier, password },
   };
 }
+
+/** Returns a safe same-origin path for post-login navigation. */
+export function safeNextPath(value: string | undefined | null): string | null {
+  const next = value?.trim();
+  if (!next || !next.startsWith("/") || next.startsWith("//")) return null;
+  if (next.includes("\r") || next.includes("\n")) return null;
+  return next;
+}

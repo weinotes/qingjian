@@ -12,6 +12,8 @@ import { eq, member, memberType } from "@qingjian/core";
 
 import { PrintButton } from "@/components/member/print-button";
 import { getDb } from "@/lib/db";
+import { cardVerifyUrl } from "@/lib/member/card-token";
+import { publicBaseUrl } from "@/lib/payments/channels";
 import { requireUser } from "@/lib/session";
 import { getSiteConfig } from "@/lib/site";
 
@@ -41,12 +43,10 @@ export default async function MemberCardPage() {
   const card = record.member;
   const active =
     card.status === "active" && card.validUntil !== null && card.validUntil >= todayShanghai();
-  const qrPayload = [
-    site.name,
-    `会员编号：${card.memberNo ?? "未分配"}`,
-    `姓名：${card.name}`,
-    `有效期至：${card.validUntil ?? "待缴费"}`,
-  ].join("\n");
+  const qrPayload = cardVerifyUrl(
+    card.id,
+    process.env.PUBLIC_BASE_URL?.trim() || publicBaseUrl(),
+  );
   const qrSvg = await QRCode.toString(qrPayload, {
     type: "svg",
     margin: 1,
@@ -57,7 +57,7 @@ export default async function MemberCardPage() {
   return (
     <div className="max-w-2xl">
       <h1 className="font-serif-cn text-2xl font-bold">电子会员卡</h1>
-      <p className="mt-1.5 text-sm text-ink/60">向工作人员出示此卡或二维码即可核验会员身份。</p>
+      <p className="mt-1.5 text-sm text-ink/60">向工作人员出示此卡，或由工作人员扫描二维码打开核验页确认会员身份。</p>
 
       <div className="mt-6 overflow-hidden rounded-3xl border border-ink/10 bg-white shadow-sm">
         <div className="flex items-start justify-between gap-4 bg-ink px-6 py-5 text-paper">

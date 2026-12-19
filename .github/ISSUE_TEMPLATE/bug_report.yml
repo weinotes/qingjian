@@ -1,0 +1,41 @@
+# Copyright 2026 Davey Wong <wgwcko@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
+name: Bug Report
+description: 报告可复现的缺陷
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: 发生了什么
+      description: 实际行为与预期行为
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. ...
+        2. ...
+        3. ...
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: 版本 / commit
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 运行环境
+      placeholder: Node、pnpm、PostgreSQL、浏览器或部署方式
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图
+      render: shell

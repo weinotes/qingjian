@@ -1,0 +1,11 @@
+# Copyright 2026 Davey Wong <wgwcko@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
+* @weinotes
+
+/.github/ @weinotes
+/deploy/ @weinotes
+/apps/web/src/lib/payments/ @weinotes
+/packages/core/src/payments/ @weinotes
+/apps/web/src/lib/elections/ @weinotes
+/packages/core/src/db/ @weinotes

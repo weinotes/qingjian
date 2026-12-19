@@ -24,7 +24,7 @@ describe("payment reconciliation", () => {
     const config: WechatPayConfig = {
       mchid: "1900000001",
       appid: "wx-test",
-      apiV3Key: "0123456789abcdef0123456789abcdef",
+      apiV3Key: "0".repeat(32),
       certSerial: "SERIAL123",
       privateKeyPem: keys.privatePem,
       platformCertPem: keys.publicPem,

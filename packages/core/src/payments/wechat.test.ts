@@ -23,7 +23,7 @@ function keyPair() {
   };
 }
 
-const API_V3_KEY = "0123456789abcdef0123456789abcdef";
+const API_V3_KEY = "0".repeat(32);
 
 function configFor(keys: ReturnType<typeof keyPair>) {
   return {

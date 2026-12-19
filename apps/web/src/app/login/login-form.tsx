@@ -8,9 +8,11 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 
+import { buildLoginRequest } from "@/lib/auth-login";
+
 export default function LoginForm() {
   const router = useRouter();
-  const [email, setEmail] = useState("");
+  const [account, setAccount] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
@@ -20,13 +22,14 @@ export default function LoginForm() {
     setError(null);
     setPending(true);
     try {
-      const response = await fetch("/api/auth/sign-in/email", {
+      const request = buildLoginRequest(account, password);
+      const response = await fetch(request.endpoint, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify(request.body),
       });
       if (!response.ok) {
-        setError("登录失败，请检查邮箱和密码。");
+        setError("登录失败，请检查账号和密码。");
         return;
       }
       router.replace("/member");
@@ -41,19 +44,19 @@ export default function LoginForm() {
   return (
     <form className="mt-6 space-y-4" onSubmit={onSubmit}>
       <div>
-        <label className="block text-sm font-medium text-ink/80" htmlFor="email">
-          邮箱
+        <label className="block text-sm font-medium text-ink/80" htmlFor="account">
+          账号
         </label>
         <input
-          id="email"
-          name="email"
-          type="email"
-          autoComplete="email"
+          id="account"
+          name="account"
+          type="text"
+          autoComplete="username"
           required
-          value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          value={account}
+          onChange={(event) => setAccount(event.target.value)}
           className="mt-1.5 h-11 w-full rounded-xl border border-ink/15 bg-white px-3.5 text-sm outline-none transition focus:border-bamboo focus:ring-2 focus:ring-bamboo/20"
-          placeholder="admin@example.org"
+          placeholder="用户名或邮箱，例如 admin"
         />
       </div>
       <div>

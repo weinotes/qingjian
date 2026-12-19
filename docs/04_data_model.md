@@ -31,7 +31,7 @@ user (better-auth 管理)
 
 `user`、`session`、`account`、`verification` 由 better-auth 按自身 schema 创建与管理，应用不直接改动其结构：
 
-- `user`：身份主体，含邮箱、手机号、姓名、头像等基础字段。
+- `user`：身份主体，含唯一邮箱、可选唯一用户名、姓名与头像等基础字段；邮箱用于通知与找回，用户名用于用户名/密码登录。
 - `account`：第三方登录绑定（微信、QQ 等 OAuth）与凭证信息。
 - `session`：登录会话。
 

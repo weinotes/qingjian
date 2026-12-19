@@ -1,0 +1,23 @@
+/**
+ * Copyright 2026 Davey Wong <wgwcko@gmail.com>
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+export interface LoginRequest {
+  endpoint: "/api/auth/sign-in/email" | "/api/auth/sign-in/username";
+  body: { email: string; password: string } | { username: string; password: string };
+}
+
+export function buildLoginRequest(account: string, password: string): LoginRequest {
+  const identifier = account.trim();
+  if (identifier.includes("@")) {
+    return {
+      endpoint: "/api/auth/sign-in/email",
+      body: { email: identifier, password },
+    };
+  }
+  return {
+    endpoint: "/api/auth/sign-in/username",
+    body: { username: identifier, password },
+  };
+}

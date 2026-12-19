@@ -5,19 +5,30 @@
 
 import { randomUUID } from "node:crypto";
 
+import { hashPassword } from "better-auth/crypto";
+
 import {
   DEFAULT_MEMBERSHIP_APPLICATION_FIELDS,
   DEFAULT_ACTIVITY_REGISTRATION_FIELDS,
+  account,
+  and,
   category,
-  desc,
   memberType,
   activity,
   post,
   eq,
+  or,
   user,
   userRole,
 } from "@qingjian/core";
+import { getAuth } from "../src/lib/auth";
 import { getDb } from "../src/lib/db";
+
+const DEMO_USERNAME = "admin";
+const DEMO_PASSWORD = "admin888";
+const DEMO_EMAIL = "admin@example.org";
+const DEMO_NAME = "系统管理员";
+const DEMO_ADMIN_ONLY = process.argv.includes("--admin-only");
 
 function addDays(days: number): Date {
   const date = new Date();
@@ -26,18 +37,77 @@ function addDays(days: number): Date {
 }
 
 async function main() {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.QINGJIAN_ALLOW_DEMO_ACCOUNT !== "true"
+  ) {
+    console.error(
+      "Refusing to create the weak demo account in production. Set QINGJIAN_ALLOW_DEMO_ACCOUNT=true only for an isolated demo deployment.",
+    );
+    process.exit(1);
+  }
+
   const db = getDb();
-  const adminRows = await db
+  const existingDemoRows = await db
     .select({ id: user.id })
     .from(user)
-    .innerJoin(userRole, eq(userRole.userId, user.id))
-    .where(eq(userRole.role, "super_admin"))
-    .orderBy(desc(user.createdAt))
+    .where(or(eq(user.username, DEMO_USERNAME), eq(user.email, DEMO_EMAIL)))
     .limit(1);
-  const authorId = adminRows[0]?.id ?? null;
+  let authorId = existingDemoRows[0]?.id;
+
   if (!authorId) {
-    console.error("No super_admin found. Run `pnpm --filter @qingjian/web init-admin` first.");
-    process.exit(1);
+    const result = await getAuth().api.signUpEmail({
+      body: {
+        email: DEMO_EMAIL,
+        password: DEMO_PASSWORD,
+        name: DEMO_NAME,
+        username: DEMO_USERNAME,
+      },
+    });
+    authorId = result.user.id;
+    console.log(`Created demo administrator: ${DEMO_USERNAME}`);
+  } else {
+    const now = new Date();
+    await db
+      .update(user)
+      .set({ username: DEMO_USERNAME, updatedAt: now })
+      .where(eq(user.id, authorId));
+    const passwordHash = await hashPassword(DEMO_PASSWORD);
+    const credentialRows = await db
+      .select({ id: account.id })
+      .from(account)
+      .where(and(eq(account.userId, authorId), eq(account.providerId, "credential")))
+      .limit(1);
+    if (credentialRows[0]) {
+      await db
+        .update(account)
+        .set({ password: passwordHash, updatedAt: now })
+        .where(eq(account.id, credentialRows[0].id));
+    } else {
+      await db.insert(account).values({
+        id: randomUUID(),
+        accountId: authorId,
+        providerId: "credential",
+        userId: authorId,
+        password: passwordHash,
+      });
+    }
+    console.log(`Reset demo administrator credentials: ${DEMO_USERNAME}`);
+  }
+
+  await db
+    .insert(userRole)
+    .values({
+      id: randomUUID(),
+      userId: authorId,
+      role: "super_admin",
+      createdBy: authorId,
+    })
+    .onConflictDoNothing();
+
+  if (DEMO_ADMIN_ONLY) {
+    console.log(`测试 Demo 管理员：用户名 ${DEMO_USERNAME}，密码 ${DEMO_PASSWORD}（仅用于本地/测试环境）`);
+    return;
   }
 
   const created: string[] = [];
@@ -168,6 +238,7 @@ async function main() {
 
   console.log(`创建 ${created.length} 项：${created.join("、") || "无"}`);
   console.log(`跳过 ${skipped.length} 项（已存在）：${skipped.join("、") || "无"}`);
+  console.log(`测试 Demo 管理员：用户名 ${DEMO_USERNAME}，密码 ${DEMO_PASSWORD}（仅用于本地/测试环境）`);
 }
 
 main()

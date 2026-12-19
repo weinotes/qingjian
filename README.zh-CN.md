@@ -85,6 +85,7 @@ pnpm dev                        # 同时启动 web（3000）与 worker
 - 首次安装：访问 <http://localhost:3000/setup>。安装向导默认预选“四川省毛泽东诗词研究会”模板，也可以改用学会 / 协会 / 研究会通用预设；填写站点信息并创建管理员后，系统会生成对应的前台术语、首页区块顺序、默认栏目与待完善单页
 - 也可用命令行创建管理员：`pnpm --filter @qingjian/web init-admin -- admin@example.com 'ChangeMe123!' '系统管理员'`（不会预置栏目与单页）
 - 需要试用完整功能时可灌入演示数据（幂等，可重复执行）：`pnpm --filter @qingjian/web seed-demo`
+- `seed-demo` 创建/重置的测试管理员：用户名 `admin`，密码 `admin888`（仅用于本地或测试环境；生产环境默认拒绝创建）
 - 门户首页：<http://localhost:3000>，健康检查 `GET /healthz`
 - 管理后台：<http://localhost:3000/login>（管理员登录后可在「系统设置」中修改站点信息或切换组织类型）
 - 仅启动 Web：`pnpm --filter @qingjian/web dev`

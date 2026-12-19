@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Username login through the official better-auth username plugin, while keeping email/password login compatible; the idempotent `seed-demo` script now creates or resets the super-admin demo credentials to `admin` / `admin888` in non-production environments
 - Open-source legal baseline: canonical maintainer record in `AUTHORS`, Apache-2.0 and author metadata in every workspace `package.json`, SPDX/copyright headers across source and configuration files, a deterministic third-party inventory in `THIRD_PARTY_LICENSES.json`, and a CycloneDX 1.5 snapshot in `SBOM.cdx.json`
 - License compliance policy (`pnpm licenses:check`) covering 115 production packages plus `THIRD_PARTY_NOTICES.md` and `LICENSE_EXCEPTIONS.md`; documents LGPL-3.0-or-later libvips obligations and CC-BY-4.0 attribution for caniuse-lite while rejecting GPL/AGPL/unknown licenses
 - Community governance files: `SUPPORT.md`, `GOVERNANCE.md`, `CODEOWNERS`, issue forms, pull request template, Dependabot, `.gitattributes`, local pre-commit hooks and DCO verification

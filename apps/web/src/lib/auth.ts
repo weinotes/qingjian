@@ -5,6 +5,7 @@
 
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { username } from "better-auth/plugins";
 
 import { parseServerEnv } from "@qingjian/config";
 import { authSchema } from "@qingjian/core";
@@ -27,6 +28,13 @@ function createAuth() {
     emailAndPassword: {
       enabled: true,
     },
+    plugins: [
+      username({
+        displayUsername: false,
+        minUsernameLength: 3,
+        maxUsernameLength: 30,
+      }),
+    ],
   });
 }
 

@@ -579,19 +579,6 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/fsevents@2.3.3",
-      "name": "fsevents",
-      "version": "2.3.3",
-      "licenses": [
-        {
-          "license": {
-            "id": "MIT"
-          }
-        }
-      ]
-    },
-    {
-      "type": "library",
       "bom-ref": "pkg:npm/get-caller-file@2.0.5",
       "name": "get-caller-file",
       "version": "2.0.5",

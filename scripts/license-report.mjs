@@ -68,20 +68,64 @@ function collectComponents() {
   }
   return [...byKey.values()].sort(
     (left, right) =>
-      left.name.localeCompare(right.name) || left.version.localeCompare(right.version),
+      compareText(left.name, right.name) || compareText(left.version, right.version),
   );
+}
+
+function compareText(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+function collectPlatformSpecificPackageNames() {
+  const lockfilePath = path.join(root, "pnpm-lock.yaml");
+  if (!existsSync(lockfilePath)) return new Set();
+
+  const names = new Set();
+  const lines = readFileSync(lockfilePath, "utf8").split(/\r?\n/);
+  let inPackagesSection = false;
+
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    if (line === "packages:") {
+      inPackagesSection = true;
+      continue;
+    }
+    if (inPackagesSection && /^\S/.test(line)) {
+      inPackagesSection = false;
+      continue;
+    }
+    if (!inPackagesSection) continue;
+
+    const header = line.match(/^  (?:'([^']+)'|([^\s:][^:]*)):\s*$/);
+    if (!header) continue;
+    const key = header[1] ?? header[2];
+    const versionAt = key.lastIndexOf("@");
+    if (versionAt <= 0) continue;
+
+    let isPlatformSpecific = false;
+    for (let childIndex = index + 1; childIndex < lines.length; childIndex += 1) {
+      const child = lines[childIndex];
+      if (!child.startsWith("    ")) break;
+      if (/^    (?:os|cpu|libc):/.test(child)) {
+        isPlatformSpecific = true;
+        break;
+      }
+    }
+
+    if (isPlatformSpecific) {
+      names.add(key.slice(0, versionAt));
+    }
+  }
+
+  return names;
 }
 
 function isApprovedLgpl(component) {
   return (
     component.name.startsWith("@img/sharp-libvips-") &&
     component.license === "LGPL-3.0-or-later"
-  );
-}
-
-function isPlatformSpecificOptional(name) {
-  return /(?:^|[/-])(?:android|darwin|freebsd|linux|linuxmusl|win32)[/-](?:x64|arm64|arm|ia32|ppc64|s390x|riscv64|mips64el|loong64|64)(?:[/-]|$)/i.test(
-    name,
   );
 }
 
@@ -106,8 +150,9 @@ function isForbidden(component) {
 }
 
 const installedComponents = collectComponents();
+const platformSpecificPackageNames = collectPlatformSpecificPackageNames();
 const components = installedComponents.filter(
-  (component) => !isPlatformSpecificOptional(component.name),
+  (component) => !platformSpecificPackageNames.has(component.name),
 );
 const appVersion = JSON.parse(
   readFileSync(path.join(root, "apps/web/package.json"), "utf8"),

@@ -4,8 +4,9 @@ Qingjian is distributed under the Apache License 2.0. It includes third-party
 open-source packages whose licenses remain with their respective authors.
 
 The complete machine-readable production dependency inventory is stored in
-[`THIRD_PARTY_LICENSES.json`](THIRD_PARTY_LICENSES.json). Regenerate and verify
-it with:
+[`THIRD_PARTY_LICENSES.json`](THIRD_PARTY_LICENSES.json), with a deterministic
+CycloneDX 1.5 snapshot in [`SBOM.cdx.json`](SBOM.cdx.json). Regenerate and
+verify them with:
 
 ```bash
 pnpm licenses:report
@@ -47,5 +48,5 @@ Release artifacts should include:
 
 - this notice and the full `LICENSE` text;
 - `THIRD_PARTY_LICENSES.json`;
-- a generated SBOM;
+- a generated SBOM (or the checked-in `SBOM.cdx.json` snapshot);
 - checksums, provenance attestations and signatures.

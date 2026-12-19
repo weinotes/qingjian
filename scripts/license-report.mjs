@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const reportPath = path.join(root, "THIRD_PARTY_LICENSES.json");
+const sbomPath = path.join(root, "SBOM.cdx.json");
 const noticesPath = path.join(root, "THIRD_PARTY_NOTICES.md");
 const exceptionsPath = path.join(root, "LICENSE_EXCEPTIONS.md");
 const workspaces = [
@@ -99,6 +100,9 @@ function isForbidden(component) {
 }
 
 const components = collectComponents();
+const appVersion = JSON.parse(
+  readFileSync(path.join(root, "apps/web/package.json"), "utf8"),
+).version;
 const report = {
   schemaVersion: 1,
   generator: "scripts/license-report.mjs",
@@ -107,9 +111,48 @@ const report = {
 };
 const serialized = `${JSON.stringify(report, null, 2)}\n`;
 
+function packageUrl(component) {
+  const encodedName = component.name.startsWith("@")
+    ? `%40${component.name.slice(1).replace("/", "%2F")}`
+    : component.name.replace("/", "%2F");
+  return `pkg:npm/${encodedName}@${component.version}`;
+}
+
+function cycloneDxLicense(expression) {
+  return /[()]|\s+(?:OR|AND)\s+/i.test(expression)
+    ? { expression }
+    : { license: { id: expression } };
+}
+
+const sbom = {
+  bomFormat: "CycloneDX",
+  specVersion: "1.5",
+  version: 1,
+  metadata: {
+    component: {
+      type: "application",
+      "bom-ref": `pkg:npm/qingjian@${appVersion}`,
+      name: "qingjian",
+      version: appVersion,
+      licenses: [{ license: { id: "Apache-2.0" } }],
+    },
+  },
+  components: components.map((component) => ({
+    type: "library",
+    "bom-ref": packageUrl(component),
+    name: component.name,
+    version: component.version,
+    licenses: [cycloneDxLicense(component.license)],
+  })),
+};
+const serializedSbom = `${JSON.stringify(sbom, null, 2)}\n`;
+
 if (writeMode) {
   writeFileSync(reportPath, serialized);
-  console.log(`Wrote ${components.length} unique production packages to THIRD_PARTY_LICENSES.json`);
+  writeFileSync(sbomPath, serializedSbom);
+  console.log(
+    `Wrote ${components.length} unique production packages to THIRD_PARTY_LICENSES.json and SBOM.cdx.json`,
+  );
 }
 
 const errors = [];
@@ -123,6 +166,11 @@ if (checkMode) {
     errors.push("THIRD_PARTY_LICENSES.json is missing; run pnpm licenses:report");
   } else if (readFileSync(reportPath, "utf8") !== serialized) {
     errors.push("THIRD_PARTY_LICENSES.json is stale; run pnpm licenses:report");
+  }
+  if (!existsSync(sbomPath)) {
+    errors.push("SBOM.cdx.json is missing; run pnpm licenses:report");
+  } else if (readFileSync(sbomPath, "utf8") !== serializedSbom) {
+    errors.push("SBOM.cdx.json is stale; run pnpm licenses:report");
   }
 
   const notices = existsSync(noticesPath) ? readFileSync(noticesPath, "utf8") : "";

@@ -118,7 +118,8 @@ Project attribution is recorded in [NOTICE](NOTICE) and [AUTHORS](AUTHORS).
 Third-party licenses and reviewed exceptions are documented in
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md),
 [THIRD_PARTY_LICENSES.json](THIRD_PARTY_LICENSES.json), and
-[LICENSE_EXCEPTIONS.md](LICENSE_EXCEPTIONS.md).
+[LICENSE_EXCEPTIONS.md](LICENSE_EXCEPTIONS.md). The checked-in dependency
+snapshot is available in [SBOM.cdx.json](SBOM.cdx.json).
 
 ---
 

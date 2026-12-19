@@ -115,7 +115,8 @@ bash deploy/scripts/install.sh    # 构建镜像、执行迁移并启动 postgre
 项目版权与作者信息见 [NOTICE](NOTICE) 和 [AUTHORS](AUTHORS)。第三方许可证和
 已审查例外见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)、
 [THIRD_PARTY_LICENSES.json](THIRD_PARTY_LICENSES.json) 和
-[LICENSE_EXCEPTIONS.md](LICENSE_EXCEPTIONS.md)。
+[LICENSE_EXCEPTIONS.md](LICENSE_EXCEPTIONS.md)。仓库内的依赖快照见
+[SBOM.cdx.json](SBOM.cdx.json)。
 
 ---
 

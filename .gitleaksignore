@@ -1,0 +1,5 @@
+# Historical test-only API v3 fixtures in commit f5808de. The fixtures were
+# replaced with runtime-generated keys in commit 3c71b1f; these fingerprints
+# only exempt the immutable public-history findings.
+f5808de6c8655594be71381e7b9a8dc8df0f07ff:packages/core/src/payments/reconcile.test.ts:generic-api-key:22
+f5808de6c8655594be71381e7b9a8dc8df0f07ff:packages/core/src/payments/wechat.test.ts:generic-api-key:21

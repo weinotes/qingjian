@@ -1,5 +1,7 @@
 import {
   ORG_SITE_TEMPLATES,
+  isThemePresetId,
+  normalizeCustomCss,
   buildPresetPages,
   eq,
   getOrgPreset,
@@ -99,6 +101,24 @@ export async function getSiteConfig(): Promise<SiteConfig> {
 
 export interface DirectorySettings {
   enabled: boolean;
+}
+
+export interface ThemeSettings {
+  preset: string;
+  customCss: string;
+}
+
+export async function getThemeSettings(): Promise<ThemeSettings> {
+  try {
+    const rows = await getDb().select().from(setting).where(eq(setting.key, "site.theme"));
+    const stored = rows[0]?.value as Partial<ThemeSettings> | undefined;
+    return {
+      preset: isThemePresetId(stored?.preset) ? (stored?.preset as string) : "classic",
+      customCss: typeof stored?.customCss === "string" ? normalizeCustomCss(stored.customCss) : "",
+    };
+  } catch {
+    return { preset: "classic", customCss: "" };
+  }
 }
 
 export async function getDirectorySettings(): Promise<DirectorySettings> {

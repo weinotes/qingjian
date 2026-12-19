@@ -1,0 +1,14 @@
+{
+  "description": "青简 · 学术团体官网微信小程序（只读，对接 /api/v1）",
+  "projectname": "qingjian-miniprogram",
+  "appid": "touristappid",
+  "compileType": "miniprogram",
+  "libVersion": "3.5.0",
+  "setting": {
+    "es6": true,
+    "postcss": true,
+    "minified": true,
+    "urlCheck": true
+  },
+  "condition": {}
+}

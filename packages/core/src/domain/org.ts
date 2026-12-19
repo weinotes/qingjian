@@ -96,7 +96,7 @@ export const ORG_PRESETS: Record<OrgType, OrgPreset> = {
     type: "society",
     label: "学会",
     hint: "学术性社会团体，突出通知公告、学术活动与学会动态。",
-    accent: "#2f7d6c",
+    accent: "#9e2a2b",
     terms: {
       shortName: "学会",
       profileTitle: "学会概况",
@@ -133,7 +133,7 @@ export const ORG_PRESETS: Record<OrgType, OrgPreset> = {
     type: "association",
     label: "协会",
     hint: "行业性社会团体，突出协会动态、行业资讯与会员服务。",
-    accent: "#1e5f8a",
+    accent: "#8a2f3c",
     terms: {
       shortName: "协会",
       profileTitle: "协会概况",
@@ -176,7 +176,7 @@ export const ORG_PRESETS: Record<OrgType, OrgPreset> = {
     type: "institute",
     label: "研究会",
     hint: "研究性学术团体，突出学术会议、研究动态与学术成果。",
-    accent: "#7b4b6e",
+    accent: "#8f1f24",
     terms: {
       shortName: "研究会",
       profileTitle: "研究会概况",
@@ -219,7 +219,7 @@ export const ORG_PRESETS: Record<OrgType, OrgPreset> = {
     type: "other",
     label: "其他机构",
     hint: "适用于促进会、基金会等其他社会组织，使用通用术语与布局。",
-    accent: "#2f7d6c",
+    accent: "#9e2a2b",
     terms: {
       shortName: "机构",
       profileTitle: "机构概况",

@@ -187,6 +187,12 @@ export default async function MemberHomePage({
             >
               电子会员卡
             </Link>
+            <Link
+              href="/account/password"
+              className="inline-flex h-10 items-center rounded-full border border-ink/15 px-5 text-sm font-medium text-ink/80 hover:bg-ink/5"
+            >
+              修改密码
+            </Link>
           </div>
         </section>
       ) : null}

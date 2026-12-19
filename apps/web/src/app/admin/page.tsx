@@ -100,15 +100,15 @@ export default async function AdminDashboardPage() {
           <ul className="mt-4 space-y-2.5 text-sm text-ink/75">
             <li className="flex items-center gap-2">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-bamboo" />
-              内容、会员、对公核销、活动报名与媒体库 · 已就绪
+              内容、会员、会费与对公核销、活动与征文评审、换届选举 · 已就绪
             </li>
             <li className="flex items-center gap-2">
               <span className="inline-block h-1.5 w-1.5 rounded-full bg-bamboo" />
-              操作日志、SEO 设置与 CSV 导入导出 · 已就绪
+              在线支付与对账、退费开票、短信、Webhook、开放 API · 已就绪（按环境变量启用）
             </li>
             <li className="flex items-center gap-2">
-              <span className="inline-block h-1.5 w-1.5 rounded-full bg-ink/30" />
-              微信支付、支付宝、短信、退费与开票 · 后续版本
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-bamboo" />
+              微信小程序为只读基础版；会员登录报名支付等进阶能力后续规划
             </li>
           </ul>
         </div>

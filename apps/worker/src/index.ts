@@ -4,6 +4,8 @@ import { PgBoss } from "pg-boss";
 
 import { parseServerEnv } from "@qingjian/config";
 import {
+  activity,
+  activityRegistration,
   addDays,
   and,
   applyNotificationTemplate,
@@ -28,6 +30,7 @@ import {
   resolveWechatPayConfig,
   sendEmailIfConfigured,
   sendSmsIfConfigured,
+  selectActivitiesStartingOn,
   setting,
   user,
   type ReconcileChannelState,
@@ -59,6 +62,11 @@ const QUEUES = [
     name: "payments.reconcile",
     cron: "30 3 * * *",
     description: "Query online payment channels and recover/close/flag pending orders",
+  },
+  {
+    name: "activities.remind",
+    cron: "0 8 * * *",
+    description: "Remind confirmed attendees one day before activity start",
   },
 ] as const satisfies readonly QueueDefinition[];
 
@@ -424,6 +432,91 @@ async function main() {
         mismatches: summary.mismatches.length,
         error: errorNote,
       };
+    },
+    "activities.remind": async () => {
+      const tomorrow = addDays(todayShanghai(), 1);
+      const profileRows = await db
+        .select({ value: setting.value })
+        .from(setting)
+        .where(eq(setting.key, "org.profile"));
+      const orgName =
+        ((profileRows[0]?.value as { name?: string } | undefined)?.name ?? "").trim() || "青简";
+      const templateRows = await db
+        .select()
+        .from(notificationTemplate)
+        .where(eq(notificationTemplate.type, "activity.registration"));
+      const template = templateRows[0] ?? null;
+
+      const acts = await db
+        .select({
+          id: activity.id,
+          title: activity.title,
+          slug: activity.slug,
+          startAt: activity.startAt,
+          location: activity.location,
+        })
+        .from(activity)
+        .where(and(eq(activity.status, "published"), isNotNull(activity.startAt)));
+      const tomorrowActs = selectActivitiesStartingOn(acts, tomorrow);
+
+      let sent = 0;
+      let skipped = 0;
+      for (const act of tomorrowActs) {
+        const regs = await db
+          .select({
+            regId: activityRegistration.id,
+            userId: activityRegistration.userId,
+            email: user.email,
+          })
+          .from(activityRegistration)
+          .innerJoin(user, eq(activityRegistration.userId, user.id))
+          .where(
+            and(
+              eq(activityRegistration.activityId, act.id),
+              inArray(activityRegistration.status, ["confirmed", "attended"]),
+            ),
+          );
+        for (const reg of regs) {
+          const dedupeKey = `activity-remind:${reg.regId}:${tomorrow}`;
+          const applied = applyNotificationTemplate(template, {
+            title: `活动提醒：${act.title} 将于 ${tomorrow} 举行`,
+            body: `您报名的活动「${act.title}」将于 ${tomorrow} 举行${act.location ? `，地点：${act.location}` : ""}。请提前安排好时间，准时参加。`,
+          });
+          const inserted = await db
+            .insert(notification)
+            .values({
+              id: randomUUID(),
+              userId: reg.userId,
+              type: "activity.registration",
+              title: applied.title,
+              body: applied.body,
+              link: `/activities/${act.slug}`,
+              dedupeKey,
+            })
+            .onConflictDoNothing()
+            .returning({ id: notification.id });
+          if (inserted.length === 0) {
+            skipped++;
+            continue;
+          }
+          sent++;
+          if (reg.email) {
+            try {
+              await sendEmailIfConfigured({
+                to: reg.email,
+                subject: `${orgName} · ${applied.title}`,
+                text: [applied.title, applied.body].join("\n\n"),
+              });
+            } catch (error) {
+              console.error(
+                JSON.stringify({ event: "activity_remind_email_failed", regId: reg.regId, message: String(error) }),
+              );
+            }
+          }
+        }
+      }
+
+      return { activities: tomorrowActs.length, sent, skipped };
     },
   };
 

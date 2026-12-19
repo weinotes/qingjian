@@ -14,6 +14,7 @@ const endpoints: { path: string; description: string }[] = [
   { path: "GET /api/v1/posts/[slug]", description: "文章详情（含 Markdown 原稿与渲染后 HTML）" },
   { path: "GET /api/v1/activities?limit=20&offset=0", description: "已发布的活动列表（含时间、地点、名额、报名费）" },
   { path: "GET /api/v1/papers?limit=20&offset=0", description: "公开的征文启事列表（征稿中 / 已截止）" },
+  { path: "GET /api/v1/papers/[slug]", description: "征文详情（含 Markdown 渲染后的 HTML）" },
 ];
 
 export default async function AdminApiPage() {

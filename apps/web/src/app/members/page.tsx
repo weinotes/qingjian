@@ -43,7 +43,7 @@ export default async function MemberDirectoryPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8">
         <h1 className="font-serif-cn text-3xl font-bold">会员名录</h1>
         <p className="mt-2 text-sm text-ink/60">
           {site.name}有效会员名单（仅展示姓名、工作单位、职称与会员类别，不含联系方式）。

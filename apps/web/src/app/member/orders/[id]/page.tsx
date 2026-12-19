@@ -4,7 +4,7 @@ import { notFound, redirect } from "next/navigation";
 
 import QRCode from "qrcode";
 
-import { and, desc, eq, feeOrder, getOrgPreset, media, memberType, payment } from "@qingjian/core";
+import { desc, eq, feeOrder, getOrgPreset, media, memberType, payment } from "@qingjian/core";
 
 import { submitBankTransferAction } from "@/lib/member/order-actions";
 import { startAlipayPaymentAction, startWechatNativePaymentAction } from "@/lib/member/payment-actions";

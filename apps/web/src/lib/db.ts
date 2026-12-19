@@ -13,3 +13,11 @@ export function getDb(): Database {
   }
   return globalForDb.__qingjianDb.db;
 }
+
+export async function closeDb(): Promise<void> {
+  if (globalForDb.__qingjianDb) {
+    const { close } = globalForDb.__qingjianDb;
+    globalForDb.__qingjianDb = undefined;
+    await close();
+  }
+}

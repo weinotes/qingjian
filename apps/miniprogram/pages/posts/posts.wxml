@@ -1,0 +1,13 @@
+<view class="container">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view wx:if="{{!loading && !error && posts.length === 0}}" class="empty">暂无公开内容</view>
+
+  <view wx:if="{{!loading && posts.length > 0}}" class="card">
+    <view wx:for="{{posts}}" wx:key="id" class="item" data-slug="{{item.slug}}" bindtap="openPost">
+      <view style="font-weight: 600;">{{item.title}}</view>
+      <view wx:if="{{item.excerpt}}" class="muted">{{item.excerpt}}</view>
+      <view class="muted">{{item.categoryName}}{{item.categoryName ? " · " : ""}}{{item.date}}</view>
+    </view>
+  </view>
+</view>

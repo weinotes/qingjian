@@ -1,8 +1,6 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
-import { BrandMark } from "@qingjian/ui";
 import {
   activity,
   and,
@@ -14,28 +12,26 @@ import {
   inArray,
   page,
   post,
-  type HomeSectionId,
 } from "@qingjian/core";
+import { BrandMark } from "@qingjian/ui";
 
-import {
-  ModuleBand,
-  shortDate,
-  type BandColumn,
-  type ColumnItem,
-} from "@/components/portal/home-sections";
+import { PortalFooter, PortalHeader, formatDate } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
 import { isSetupInitialized } from "@/lib/setup-service";
-import { getDirectorySettings, getSeoSettings, getSiteConfig } from "@/lib/site";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export async function generateMetadata(): Promise<Metadata> {
-  const seo = await getSeoSettings();
-  return {
-    title: seo.title,
-    description: seo.description,
-    keywords: seo.keywords,
-  };
+function dayParts(value: Date | null): { day: string; ym: string } {
+  if (!value) return { day: "--", ym: "" };
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Shanghai",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(value);
+  const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
+  return { day: pick("day"), ym: `${pick("year")}-${pick("month")}` };
 }
 
 export default async function HomePage() {
@@ -43,12 +39,9 @@ export default async function HomePage() {
     redirect("/setup");
   }
 
-  const [site, directory] = await Promise.all([getSiteConfig(), getDirectorySettings()]);
-  const preset = getOrgPreset(site.type);
-  const { terms } = preset;
   const db = getDb();
-
-  const [categories, latestPosts, activities, pages] = await Promise.all([
+  const [site, categories, posts, activities, pages] = await Promise.all([
+    getSiteConfig(),
     db
       .select()
       .from(category)
@@ -60,395 +53,329 @@ export default async function HomePage() {
         title: post.title,
         slug: post.slug,
         excerpt: post.excerpt,
-        publishedAt: post.publishedAt,
         isPinned: post.isPinned,
+        publishedAt: post.publishedAt,
         categoryId: post.categoryId,
         categoryName: category.name,
-        categorySlug: category.slug,
       })
       .from(post)
       .leftJoin(category, eq(post.categoryId, category.id))
       .where(and(eq(post.status, "published"), eq(post.visibility, "public")))
       .orderBy(desc(post.isPinned), desc(post.publishedAt))
-      .limit(20),
+      .limit(60),
     db
-      .select()
+      .select({
+        id: activity.id,
+        title: activity.title,
+        slug: activity.slug,
+        summary: activity.summary,
+        location: activity.location,
+        startAt: activity.startAt,
+      })
       .from(activity)
       .where(inArray(activity.status, ["published", "registration_closed"]))
       .orderBy(asc(activity.startAt))
-      .limit(6),
+      .limit(3),
     db
-      .select({ id: page.id, title: page.title, slug: page.slug })
+      .select({ slug: page.slug, title: page.title })
       .from(page)
       .where(eq(page.status, "published"))
-      .orderBy(asc(page.createdAt), asc(page.slug))
+      .orderBy(asc(page.createdAt))
       .limit(6),
   ]);
 
-  const noticesCategory =
-    categories.find((c) => c.slug === "notices") ?? categories[0] ?? null;
-  const noticesList = noticesCategory
-    ? latestPosts.filter((p) => p.categoryId === noticesCategory.id).slice(0, 6)
-    : latestPosts.slice(0, 6);
-  const newsList = latestPosts
-    .filter((p) => p.categoryId && p.categoryId !== noticesCategory?.id)
-    .slice(0, 5);
-  const featured = latestPosts.find((p) => p.isPinned) ?? latestPosts[0] ?? null;
-  const featuredLinks = latestPosts.slice(0, 4);
-  const highlightActivity = activities[0] ?? null;
-  const navPages = pages.slice(0, 4);
-  const contactItems: ColumnItem[] = [
-    site.address ? { id: "address", title: `地址：${site.address}` } : null,
-    site.email
-      ? { id: "email", title: `邮箱：${site.email}`, href: `mailto:${site.email}` }
-      : null,
-    site.phone ? { id: "phone", title: `电话：${site.phone}`, href: `tel:${site.phone}` } : null,
-    site.icp ? { id: "icp", title: `ICP 备案：${site.icp}` } : null,
-  ].filter((item): item is ColumnItem => item !== null);
+  const preset = getOrgPreset(site.type);
+  const pinned = posts.find((item) => item.isPinned) ?? posts[0] ?? null;
+  const latest = posts.filter((item) => item !== pinned).slice(0, 6);
+  const categorySections = categories
+    .map((cat) => ({
+      category: cat,
+      posts: posts.filter((item) => item.categoryId === cat.id).slice(0, 5),
+    }))
+    .filter((section) => section.posts.length > 0 && section.category.name !== "通知公告")
+    .slice(0, 3);
 
-  function buildMainColumn(id: HomeSectionId): BandColumn | null {
-    if (id === "notices") {
-      return {
-        key: "notices",
-        title: noticesCategory?.name ?? "通知公告",
-        href: noticesCategory ? `/categories/${noticesCategory.slug}` : "/posts",
-        items: noticesList.map((item) => ({
-          id: item.id,
-          title: item.title,
-          href: `/posts/${item.slug}`,
-          meta: shortDate(item.publishedAt).full || undefined,
-        })),
-      };
-    }
-    if (id === "activities") {
-      return {
-        key: "activities",
-        title: terms.activityTitle,
-        href: "/activities",
-        items: activities.map((item) => ({
-          id: item.id,
-          title: item.title,
-          href: `/activities/${item.slug}`,
-          meta: shortDate(item.startAt).full || undefined,
-        })),
-      };
-    }
-    if (id === "news") {
-      return {
-        key: "news",
-        title: terms.newsTitle,
-        href: "/posts",
-        items: newsList.map((item) => ({
-          id: item.id,
-          title: item.title,
-          href: `/posts/${item.slug}`,
-          meta: shortDate(item.publishedAt).full || undefined,
-        })),
-      };
-    }
-    return null;
-  }
-
-  const mainColumns = preset.homeSections
-    .filter((section) => section.area === "main")
-    .map((section) => buildMainColumn(section.id))
-    .filter((column): column is BandColumn => column !== null);
-
-  const serviceColumns: BandColumn[] = [
-    {
-      key: "services",
-      title: "会员服务",
-      items: [
-        { id: "apply", title: "申请入会", href: "/member/apply", meta: "在线办理" },
-        { id: "member", title: "会员中心", href: "/member", meta: "会员档案" },
-        { id: "orders", title: "会费订单", href: "/member/orders", meta: "缴纳会费" },
-        { id: "activities", title: `${terms.activityTitle}报名`, href: "/activities", meta: "查看活动" },
-      ],
-    },
-    {
-      key: "about",
-      title: terms.profileTitle,
-      items: pages.map((item) => ({
-        id: item.id,
-        title: item.title,
-        href: `/pages/${item.slug}`,
-        meta: "查看",
-      })),
-      emptyText: "暂无概况页面",
-    },
-    {
-      key: "contact",
-      title: "联系我们",
-      items: contactItems,
-      emptyText: "联系方式待补充",
-    },
+  const services = [
+    { href: "/member/apply", label: "申请入会", hint: "在线填写申请" },
+    { href: "/member", label: "会员中心", hint: "档案与通知" },
+    { href: "/member/orders", label: "会费订单", hint: "缴费与续费" },
+    { href: "/member/card", label: "电子会员卡", hint: "二维码核验" },
+    { href: "/papers", label: "征文投稿", hint: "在线提交稿件" },
+    { href: "/elections", label: "换届选举", hint: "在线投票" },
   ];
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
-      {/* Utility bar */}
-      <div className="bg-ink text-paper/85">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-xs sm:px-8">
-          <span className="hidden sm:inline">欢迎访问{site.name}官方网站</span>
-          <nav className="flex items-center gap-5">
-            <Link className="transition-colors hover:text-paper" href="/login">
-              登录
-            </Link>
-            <Link className="transition-colors hover:text-paper" href="/register">
-              注册
-            </Link>
-            <Link className="transition-colors hover:text-paper" href="/member">
-              会员中心
-            </Link>
-            <Link className="transition-colors hover:text-paper" href="/member/apply">
-              入会申请
-            </Link>
-          </nav>
-        </div>
-      </div>
-
-      {/* Header: logo left, multi-row navigation right */}
-      <header className="border-b-2 border-ink bg-paper">
-        <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 px-5 py-6 sm:px-8 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
-          <div className="flex flex-col gap-2">
-            <Link href="/" className="flex items-center gap-3">
-              <BrandMark size={60} />
-              <span className="leading-tight">
-                <span className="block font-serif-cn text-2xl font-bold tracking-wide sm:text-[30px]">
-                  {site.name}
-                </span>
-                {site.englishName ? (
-                  <span className="mt-1 block text-[11px] font-semibold tracking-[0.14em] text-ink/70">
-                    {site.englishName}
-                  </span>
-                ) : null}
-              </span>
-            </Link>
-            <p className="text-xs tracking-wide text-ink/55 sm:text-sm">{site.slogan}</p>
-          </div>
-
-          <nav className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[15px] font-medium text-ink/80 sm:gap-x-8 sm:text-base lg:max-w-3xl lg:justify-end">
-            <Link className="text-ink" href="/">
-              首页
-            </Link>
-            {categories.map((cat) => (
-              <Link
-                key={cat.id}
-                className="shrink-0 transition-colors hover:text-bamboo"
-                href={`/categories/${cat.slug}`}
-              >
-                {cat.name}
-              </Link>
-            ))}
-            <Link className="shrink-0 transition-colors hover:text-bamboo" href="/activities">
-              {terms.activityTitle}
-            </Link>
-            <Link className="shrink-0 transition-colors hover:text-bamboo" href="#about">
-              {terms.profileTitle}
-            </Link>
-            {navPages.map((item) => (
-              <Link
-                key={item.id}
-                className="hidden shrink-0 transition-colors hover:text-bamboo sm:inline"
-                href={`/pages/${item.slug}`}
-              >
-                {item.title}
-              </Link>
-            ))}
-            <Link className="shrink-0 transition-colors hover:text-bamboo" href="/member">
-              会员中心
-            </Link>
-            <Link className="shrink-0 transition-colors hover:text-bamboo" href="#contact">
-              联系我们
-            </Link>
-          </nav>
-        </div>
-      </header>
+      <PortalHeader />
 
       <main className="flex-1">
-        {/* Feature headline + tagged links */}
-        <section className="mx-auto w-full max-w-6xl px-5 pt-9 sm:px-8">
-          <div className="flex items-start justify-between gap-4">
-            <span className="hidden w-20 sm:block" aria-hidden />
-            <div className="min-w-0 flex-1 text-center">
-              <p className="text-xs font-medium tracking-[0.28em] text-ink/45">
-                特别呈现{featured?.categoryName ? ` · ${featured.categoryName}` : ""}
+        {/* 横幅 */}
+        <section className="relative overflow-hidden bg-ink text-paper">
+          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_10%,rgba(158,42,43,0.5),transparent_46%),radial-gradient(circle_at_8%_92%,rgba(176,138,74,0.2),transparent_42%)]" />
+          <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1fr_auto] lg:items-center">
+            <div>
+              {site.englishName ? (
+                <p className="text-[11px] tracking-[0.3em] text-paper/55">{site.englishName}</p>
+              ) : null}
+              <h1 className="site-hero mt-4 font-serif-cn text-3xl font-bold leading-tight tracking-wide sm:text-5xl">
+                {site.name}
+              </h1>
+              <p className="mt-4 font-serif-cn text-lg tracking-wide text-paper/85 sm:text-xl">
+                {site.slogan}
               </p>
-              {featured ? (
-                <Link href={`/posts/${featured.slug}`} className="group inline-block">
-                  <h1 className="mt-3 font-serif-cn text-3xl leading-snug font-bold text-cinnabar transition-opacity group-hover:opacity-80 sm:text-[44px] sm:leading-tight">
-                    {featured.title}
-                  </h1>
-                </Link>
-              ) : (
-                <h1 className="mt-3 font-serif-cn text-3xl leading-snug font-bold text-cinnabar sm:text-[44px]">
-                  {site.slogan}
-                </h1>
-              )}
-            </div>
-            <Link
-              href="/posts"
-              className="mt-1 hidden w-20 shrink-0 text-right text-sm text-ink/65 transition-colors hover:text-ink sm:block"
-            >
-              查看全部 ›
-            </Link>
-          </div>
-
-          {featuredLinks.length > 0 ? (
-            <div className="mt-7 grid gap-x-10 sm:grid-cols-2">
-              {featuredLinks.map((item) => (
+              {site.description ? (
+                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-paper/65">
+                  {site.description}
+                </p>
+              ) : null}
+              <div className="mt-8 flex flex-wrap gap-3">
                 <Link
-                  key={item.id}
-                  href={`/posts/${item.slug}`}
-                  className="flex min-w-0 items-center gap-2 border-b border-dashed border-ink/20 py-3 text-sm transition-colors hover:text-cinnabar sm:text-base"
+                  href="/member/apply"
+                  className="inline-flex h-11 items-center rounded-full bg-bamboo px-7 text-sm font-semibold text-paper transition-colors hover:bg-bamboo/90"
                 >
-                  <span className="shrink-0 font-medium text-cinnabar">
-                    【{item.categoryName ?? "公告"}】
-                  </span>
-                  <span className="truncate">{item.title}</span>
+                  申请入会
                 </Link>
-              ))}
+                <Link
+                  href="/member"
+                  className="inline-flex h-11 items-center rounded-full border border-paper/30 px-6 text-sm font-medium text-paper/90 transition-colors hover:bg-white/10"
+                >
+                  会员中心
+                </Link>
+                <Link
+                  href="/papers"
+                  className="inline-flex h-11 items-center rounded-full border border-paper/30 px-6 text-sm font-medium text-paper/90 transition-colors hover:bg-white/10"
+                >
+                  征文投稿
+                </Link>
+                <Link
+                  href="/elections"
+                  className="inline-flex h-11 items-center rounded-full border border-paper/30 px-6 text-sm font-medium text-paper/90 transition-colors hover:bg-white/10"
+                >
+                  换届选举
+                </Link>
+              </div>
+            </div>
+            <div className="hidden justify-self-end lg:block">
+              <div className="flex h-52 w-52 items-center justify-center rounded-full border border-paper/15 bg-white/5">
+                <div className="flex h-40 w-40 items-center justify-center rounded-full border border-gold/30">
+                  <BrandMark size={108} />
+                </div>
+              </div>
+            </div>
+          </div>
+          {pinned ? (
+            <div className="relative border-t border-paper/10 bg-black/25">
+              <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-5 py-3 text-sm sm:px-8">
+                <span className="shrink-0 rounded-sm bg-bamboo px-2 py-0.5 text-[11px] font-medium tracking-wide text-paper">
+                  置顶
+                </span>
+                <Link
+                  className="min-w-0 flex-1 truncate text-paper/90 transition-colors hover:text-white"
+                  href={`/posts/${pinned.slug}`}
+                >
+                  {pinned.title}
+                </Link>
+                <span className="hidden shrink-0 text-xs text-paper/45 sm:inline">
+                  {formatDate(pinned.publishedAt)}
+                </span>
+              </div>
             </div>
           ) : null}
-
-          {/* Two full-width feature strips */}
-          <div className="mt-7 space-y-4">
-            <div className="flex flex-col items-center justify-between gap-4 rounded-lg bg-bamboo/10 px-6 py-6 text-center sm:flex-row sm:px-10 sm:text-left">
-              <div>
-                <p className="font-serif-cn text-xl font-bold text-ink sm:text-2xl">
-                  申请入会通道已开放，欢迎在线办理
-                </p>
-                <p className="mt-1.5 text-sm text-ink/60">
-                  {terms.memberServiceDescription}
-                </p>
-              </div>
-              <Link
-                href="/member/apply"
-                className="inline-flex h-10 shrink-0 items-center rounded-full bg-ink px-6 text-sm font-medium text-paper transition-colors hover:bg-ink/90"
-              >
-                了解更多 ▸
-              </Link>
-            </div>
-
-            <div className="flex flex-col items-center justify-between gap-4 rounded-lg bg-ink/5 px-6 py-6 text-center sm:flex-row sm:px-10 sm:text-left">
-              <div>
-                <p className="font-serif-cn text-xl font-bold text-ink sm:text-2xl">
-                  {highlightActivity ? highlightActivity.title : `${terms.activityTitle}正在筹备中`}
-                </p>
-                <p className="mt-1.5 text-sm text-ink/60">
-                  {highlightActivity
-                    ? `${highlightActivity.location ? `${highlightActivity.location} · ` : ""}${highlightActivity.startAt ? highlightActivity.startAt.toLocaleDateString("zh-CN", { timeZone: "Asia/Shanghai", year: "numeric", month: "long", day: "numeric" }) : "时间待定"}`
-                    : `关注${terms.activityTitle}栏目，第一时间获取活动通知。`}
-                </p>
-              </div>
-              <Link
-                href={highlightActivity ? `/activities/${highlightActivity.slug}` : "/activities"}
-                className="inline-flex h-10 shrink-0 items-center rounded-full bg-ink px-6 text-sm font-medium text-paper transition-colors hover:bg-ink/90"
-              >
-                {highlightActivity ? "了解详情 ▸" : "查看全部 ▸"}
-              </Link>
-            </div>
-          </div>
         </section>
 
-        {/* Module bands with vertical rail labels */}
-        <div className="mx-auto w-full max-w-6xl space-y-6 px-5 py-10 sm:px-8">
-          <ModuleBand railLabel={`${terms.shortName}资讯`} columns={mainColumns} />
-          <ModuleBand railLabel="会员服务" columns={serviceColumns} />
+        <div className="mx-auto w-full max-w-6xl space-y-12 px-5 py-10 sm:px-8 sm:py-12">
+          {/* 通知公告 + 学术活动 + 会员服务 */}
+          <section className="grid items-start gap-6 lg:grid-cols-3">
+            <div className="min-w-0 rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6 lg:col-span-2">
+              <div className="flex items-center justify-between">
+                <h2 className="society-heading text-xl">通知公告</h2>
+                <Link className="text-xs font-medium text-bamboo hover:underline" href="/posts">
+                  更多 ›
+                </Link>
+              </div>
+              {latest.length === 0 ? (
+                <p className="mt-6 text-sm text-ink/55">暂无公开内容。</p>
+              ) : (
+                <ul className="mt-4 divide-y divide-ink/10">
+                  {latest.map((item) => {
+                    const parts = dayParts(item.publishedAt);
+                    return (
+                      <li key={item.id}>
+                        <Link
+                          className="group flex items-center gap-4 py-3.5"
+                          href={`/posts/${item.slug}`}
+                        >
+                          <span className="w-14 shrink-0 border-r border-ink/10 pr-3 text-center">
+                            <span className="block font-serif-cn text-2xl font-bold leading-none text-bamboo">
+                              {parts.day}
+                            </span>
+                            <span className="mt-1 block text-[10px] tracking-wide text-ink/45">
+                              {parts.ym}
+                            </span>
+                          </span>
+                          <span className="min-w-0 flex-1">
+                            <span className="block truncate font-medium text-ink transition-colors group-hover:text-bamboo">
+                              {item.title}
+                            </span>
+                            {item.excerpt ? (
+                              <span className="mt-0.5 block truncate text-xs text-ink/50">
+                                {item.excerpt}
+                              </span>
+                            ) : null}
+                          </span>
+                          {item.categoryName ? (
+                            <span className="hidden shrink-0 rounded-sm bg-bamboo/10 px-2 py-0.5 text-xs text-bamboo sm:inline">
+                              {item.categoryName}
+                            </span>
+                          ) : null}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+
+            <div className="min-w-0 space-y-6">
+              <div className="rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6">
+                <div className="flex items-center justify-between">
+                  <h2 className="society-heading text-xl">{preset.terms.activityTitle}</h2>
+                  <Link className="text-xs font-medium text-bamboo hover:underline" href="/activities">
+                    更多 ›
+                  </Link>
+                </div>
+                {activities.length === 0 ? (
+                  <p className="mt-5 text-sm text-ink/55">暂无活动安排。</p>
+                ) : (
+                  <ul className="mt-4 space-y-4">
+                    {activities.map((item) => {
+                      const parts = dayParts(item.startAt);
+                      return (
+                        <li key={item.id}>
+                          <Link className="group flex items-start gap-3" href={`/activities/${item.slug}`}>
+                            <span className="w-14 shrink-0 rounded-xl border border-bamboo/25 bg-bamboo/5 py-2 text-center">
+                              <span className="block font-serif-cn text-2xl font-bold leading-none text-bamboo">
+                                {parts.day}
+                              </span>
+                              <span className="mt-1 block text-[10px] text-ink/45">{parts.ym}</span>
+                            </span>
+                            <span className="min-w-0 flex-1">
+                              <span className="block truncate font-medium text-ink transition-colors group-hover:text-bamboo">
+                                {item.title}
+                              </span>
+                              {item.location ? (
+                                <span className="mt-0.5 block truncate text-xs text-ink/50">
+                                  {item.location}
+                                </span>
+                              ) : null}
+                            </span>
+                          </Link>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6">
+                <h2 className="society-heading text-xl">会员服务</h2>
+                <div className="mt-4 grid grid-cols-2 gap-2.5">
+                  {services.map((item) => (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      className="rounded-xl border border-ink/10 bg-paper/60 px-3.5 py-3 transition-colors hover:border-bamboo/40 hover:bg-bamboo/5"
+                    >
+                      <span className="block text-sm font-medium text-ink">{item.label}</span>
+                      <span className="mt-0.5 block text-[11px] text-ink/45">{item.hint}</span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* 栏目动态 */}
+          {categorySections.length > 0 ? (
+            <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {categorySections.map(({ category: cat, posts: items }) => (
+                <div key={cat.id} className="min-w-0 rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6">
+                  <div className="flex items-center justify-between">
+                    <h2 className="society-heading text-xl">{cat.name}</h2>
+                    <Link
+                      className="text-xs font-medium text-bamboo hover:underline"
+                      href={`/categories/${cat.slug}`}
+                    >
+                      更多 ›
+                    </Link>
+                  </div>
+                  <ul className="mt-4 space-y-3">
+                    {items.map((item) => (
+                      <li key={item.id}>
+                        <Link
+                          className="group block border-b border-dashed border-ink/10 pb-3 last:border-0 last:pb-0"
+                          href={`/posts/${item.slug}`}
+                        >
+                          <span className="block truncate text-sm font-medium text-ink transition-colors group-hover:text-bamboo">
+                            {item.title}
+                          </span>
+                          <span className="mt-1 block text-xs text-ink/45">
+                            {formatDate(item.publishedAt)}
+                          </span>
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </section>
+          ) : null}
+
+          {/* 组织概况 */}
+          {pages.length > 0 ? (
+            <section className="rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <h2 className="society-heading text-xl">{preset.terms.shortName}概况</h2>
+                <span className="text-xs text-ink/45">
+                  了解{preset.terms.shortName}的宗旨、章程与组织架构
+                </span>
+              </div>
+              <div className="mt-4 flex flex-wrap gap-2.5">
+                {pages.map((item) => (
+                  <Link
+                    key={item.slug}
+                    href={`/pages/${item.slug}`}
+                    className="inline-flex items-center gap-2 rounded-full border border-ink/15 px-4 py-2 text-sm text-ink/80 transition-colors hover:border-bamboo/40 hover:bg-bamboo/5 hover:text-bamboo"
+                  >
+                    <span className="h-1.5 w-1.5 rounded-full bg-bamboo" />
+                    {item.title}
+                  </Link>
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {/* 入会引导 */}
+          <section className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-bamboo px-6 py-7 text-paper sm:flex-row sm:items-center sm:px-8">
+            <div>
+              <h2 className="font-serif-cn text-xl font-bold tracking-wide">
+                欢迎加入{site.name}
+              </h2>
+              <p className="mt-1.5 text-sm text-paper/80">
+                在线提交入会申请，审核通过并完成会费缴纳后即可享受会员权益。
+              </p>
+            </div>
+            <Link
+              href="/member/apply"
+              className="inline-flex h-11 shrink-0 items-center rounded-full bg-paper px-6 text-sm font-semibold text-bamboo transition-colors hover:bg-white"
+            >
+              立即申请入会
+            </Link>
+          </section>
         </div>
       </main>
 
-      {/* Footer */}
-      <footer className="bg-ink text-paper/75">
-        <div className="mx-auto grid w-full max-w-6xl gap-8 px-5 py-10 sm:grid-cols-2 sm:px-8 lg:grid-cols-4">
-          <div className="sm:col-span-2 lg:col-span-1">
-            <div className="flex items-center gap-2.5">
-              <BrandMark size={34} />
-              <span className="font-serif-cn text-lg font-bold text-paper">{site.name}</span>
-            </div>
-            <p className="mt-3 text-xs leading-relaxed text-paper/55">{site.slogan}</p>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-paper">快速导航</p>
-            <ul className="mt-3 space-y-1.5 text-xs">
-              <li>
-                <Link className="hover:text-paper" href="/">
-                  首页
-                </Link>
-              </li>
-              {categories.map((cat) => (
-                <li key={cat.id}>
-                  <Link className="hover:text-paper" href={`/categories/${cat.slug}`}>
-                    {cat.name}
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <Link className="hover:text-paper" href="/activities">
-                  {terms.activityTitle}
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-paper">会员服务</p>
-            <ul className="mt-3 space-y-1.5 text-xs">
-              <li>
-                <Link className="hover:text-paper" href="/member/apply">
-                  申请入会
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-paper" href="/member">
-                  会员中心
-                </Link>
-              </li>
-              <li>
-                <Link className="hover:text-paper" href="/member/orders">
-                  会费订单
-                </Link>
-              </li>
-              {directory.enabled ? (
-                <li>
-                  <Link className="hover:text-paper" href="/members">
-                    会员名录
-                  </Link>
-                </li>
-              ) : null}
-              <li>
-                <Link className="hover:text-paper" href="/login">
-                  管理员登录
-                </Link>
-              </li>
-            </ul>
-          </div>
-          <div>
-            <p className="text-sm font-semibold text-paper">联系我们</p>
-            <ul className="mt-3 space-y-1.5 text-xs">
-              <li>{site.address}</li>
-              <li>
-                <a className="hover:text-paper" href={`mailto:${site.email}`}>
-                  {site.email}
-                </a>
-              </li>
-              <li>
-                <a className="hover:text-paper" href={`tel:${site.phone}`}>
-                  {site.phone}
-                </a>
-              </li>
-            </ul>
-          </div>
-        </div>
-        <div className="border-t border-white/10">
-          <div className="mx-auto flex w-full max-w-6xl flex-col gap-1 px-5 py-4 text-xs text-paper/50 sm:flex-row sm:items-center sm:justify-between sm:px-8">
-            <span>
-              © {new Date().getFullYear()} {site.name} 版权所有
-              {site.icp ? ` · ${site.icp}` : " · ICP 备案号待配置"}
-            </span>
-            <span>技术支持：青简 Qingjian 开源 CMS</span>
-          </div>
-        </div>
-      </footer>
+      <PortalFooter />
     </div>
   );
 }

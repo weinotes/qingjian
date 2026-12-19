@@ -1,0 +1,20 @@
+<view class="container">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view wx:if="{{!loading && !error && activities.length === 0}}" class="empty">暂无活动</view>
+
+  <block wx:if="{{!loading && activities.length > 0}}">
+    <view wx:for="{{activities}}" wx:key="id" class="card">
+      <view class="title">{{item.title}}</view>
+      <view style="margin-bottom: 8rpx;">
+        <text class="tag">{{item.modeLabel}}</text>
+        <text wx:if="{{item.memberOnly}}" class="tag">仅限会员</text>
+        <text class="tag">{{item.feeText}}</text>
+      </view>
+      <view wx:if="{{item.summary}}" class="muted">{{item.summary}}</view>
+      <view class="muted" style="margin-top: 8rpx;">时间：{{item.time || "待定"}}</view>
+      <view wx:if="{{item.location}}" class="muted">地点：{{item.location}}</view>
+      <view class="muted">报名请登录官网会员中心完成。</view>
+    </view>
+  </block>
+</view>

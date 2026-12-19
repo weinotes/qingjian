@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
 
 import { SiteSettingsForm } from "@/components/admin/site-settings-form";
+import { THEME_PRESETS } from "@qingjian/core";
+
 import { requireAdmin } from "@/lib/session";
 import {
   getBankTransferSettings,
   getDirectorySettings,
+  getThemeSettings,
   getOrgPresetOptions,
   getSeoSettings,
   getSiteConfig,
@@ -16,11 +19,12 @@ export const metadata: Metadata = { title: "系统设置 · 青简管理后台" 
 
 export default async function AdminSettingsPage() {
   await requireAdmin("settings.manage");
-  const [site, seo, bankTransfer, directory] = await Promise.all([
+  const [site, seo, bankTransfer, directory, theme] = await Promise.all([
     getSiteConfig(),
     getSeoSettings(),
     getBankTransferSettings(),
     getDirectorySettings(),
+    getThemeSettings(),
   ]);
   const presets = getOrgPresetOptions();
   const smtpConfigured = Boolean(process.env.SMTP_HOST?.trim());
@@ -43,6 +47,8 @@ export default async function AdminSettingsPage() {
           presets={presets}
           smtpConfigured={smtpConfigured}
           directoryEnabled={directory.enabled}
+          theme={theme}
+          themePresets={THEME_PRESETS.map((item) => ({ id: item.id, label: item.label, hint: item.hint }))}
         />
       </div>
     </div>

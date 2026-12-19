@@ -27,6 +27,8 @@ export function SiteSettingsForm({
   presets,
   smtpConfigured,
   directoryEnabled,
+  theme,
+  themePresets,
 }: {
   site: SiteConfig;
   seo: SeoDefaults;
@@ -34,6 +36,8 @@ export function SiteSettingsForm({
   presets: OrgPresetOption[];
   smtpConfigured: boolean;
   directoryEnabled: boolean;
+  theme: { preset: string; customCss: string };
+  themePresets: { id: string; label: string; hint: string }[];
 }) {
   const [state, formAction, pending] = useActionState(saveSiteSettings, initialState);
   const [type, setType] = useState<OrgType>(site.type);
@@ -337,6 +341,49 @@ export function SiteSettingsForm({
             当前仅发送站内通知。请在部署环境设置 SMTP_HOST、SMTP_PORT、SMTP_USER、SMTP_PASSWORD 与 SMTP_FROM。
           </p>
         )}
+      </section>
+
+      <section className="rounded-2xl border border-ink/10 bg-white/60 p-4 sm:p-5">
+        <h2 className="font-serif-cn text-base font-bold">外观主题</h2>
+        <p className="mt-1 text-xs leading-relaxed text-ink/55">
+          主题预设调整门户的纸底与文字颜色；强调色跟随组织类型自动变化。自定义 CSS 会附加到全站页面末尾，仅支持样式，不支持脚本。
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-2">
+          <div>
+            <label className={labelClass} htmlFor="themePreset">
+              主题预设
+            </label>
+            <select
+              id="themePreset"
+              name="themePreset"
+              defaultValue={theme.preset}
+              className={inputClass}
+            >
+              {themePresets.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+            <p className="mt-1 text-xs text-ink/50">
+              {themePresets.find((item) => item.id === theme.preset)?.hint ?? ""}
+            </p>
+          </div>
+          <div className="sm:col-span-2">
+            <label className={labelClass} htmlFor="customCss">
+              自定义 CSS（可选，最多 5000 字符）
+            </label>
+            <textarea
+              id="customCss"
+              name="customCss"
+              rows={4}
+              maxLength={5000}
+              defaultValue={theme.customCss}
+              placeholder="例如：.rich-text { letter-spacing: 0.02em; }"
+              className={textareaClass}
+            />
+          </div>
+        </div>
       </section>
 
       <section className="rounded-2xl border border-ink/10 bg-white/60 p-4 sm:p-5">

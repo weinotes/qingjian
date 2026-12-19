@@ -12,7 +12,7 @@ function sanitizeUrl(raw: string): string | null {
   if (!url) return null;
   if (/^(https?:\/\/|mailto:|tel:)/i.test(url)) return url;
   if (/^\/(?!\/)/.test(url)) return url;
-  if (/^#/.test(url)) return url;
+  if (url.startsWith("#")) return url;
   return null;
 }
 
@@ -32,6 +32,7 @@ export function renderInlineMarkdown(raw: string): string {
   text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
   text = text.replace(/__([^_]+)__/g, "<strong>$1</strong>");
   text = text.replace(/(^|[^*])\*([^*\n]+)\*/g, "$1<em>$2</em>");
+  // oxlint-disable-next-line eslint/no-control-regex -- U+0000 sentinels wrap extracted code spans
   text = text.replace(/\u0000CODE(\d+)\u0000/g, (_match, index: string) => codeTokens[Number(index)] ?? "");
   return text;
 }

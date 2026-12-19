@@ -16,9 +16,9 @@ export const metadata: Metadata = {
 export default async function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ setup?: string }>;
+  searchParams: Promise<{ setup?: string; password_changed?: string }>;
 }) {
-  const { setup } = await searchParams;
+  const { setup, password_changed } = await searchParams;
   const user = await getSessionUser();
   if (user) {
     const roles = await getRolesForUser(user.id);
@@ -37,9 +37,17 @@ export default async function LoginPage({
             </span>
           </span>
         </div>
-        <div className="mt-8 rounded-3xl border border-ink/10 bg-white/70 p-7 shadow-sm">
+        <div className="mt-8 rounded-2xl border border-ink/10 border-t-4 border-t-bamboo bg-white/80 p-7 shadow-sm">
           <h1 className="font-serif-cn text-xl font-bold">登录青简</h1>
           <p className="mt-1.5 text-sm text-ink/60">会员与管理员使用同一入口登录。</p>
+          {password_changed === "1" ? (
+            <p
+              className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo"
+              role="status"
+            >
+              密码已修改，请使用新密码重新登录。
+            </p>
+          ) : null}
           {setup === "done" ? (
             <p
               className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo"

@@ -53,3 +53,18 @@ export function isRegistrationWindowOpen(input: {
   if (input.registrationEndAt && now > input.registrationEndAt) return false;
   return true;
 }
+
+/** Formats an instant as a YYYY-MM-DD calendar day in Asia/Shanghai. */
+export function formatShanghaiDay(date: Date): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(date);
+}
+
+/** Selects activities whose start falls on the given Asia/Shanghai calendar day. */
+export function selectActivitiesStartingOn<T extends { startAt: Date | null }>(
+  activities: readonly T[],
+  day: string,
+): T[] {
+  return activities.filter(
+    (item) => item.startAt !== null && formatShanghaiDay(item.startAt) === day,
+  );
+}

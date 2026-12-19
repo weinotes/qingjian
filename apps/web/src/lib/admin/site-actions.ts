@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
-import { ORG_TYPES, setting } from "@qingjian/core";
+import { isThemePresetId, normalizeCustomCss, ORG_TYPES, setting } from "@qingjian/core";
 
 import { writeAudit } from "@/lib/audit";
 import { getDb } from "@/lib/db";
@@ -108,6 +108,15 @@ export async function saveSiteSettings(
   };
 
   const directoryEnabled = formData.get("directoryEnabled") === "on";
+  const rawCustomCss = field(formData, "customCss");
+  if (rawCustomCss.length > 5000) {
+    return { error: "自定义 CSS 不能超过 5000 个字符。", saved: false };
+  }
+  const themePresetRaw = field(formData, "themePreset");
+  const theme = {
+    preset: isThemePresetId(themePresetRaw) ? themePresetRaw : "classic",
+    customCss: normalizeCustomCss(rawCustomCss),
+  };
   const now = new Date();
   const db = getDb();
   await db.transaction(async (tx) => {
@@ -124,6 +133,13 @@ export async function saveSiteSettings(
       .onConflictDoUpdate({
         target: setting.key,
         set: { value: seo, updatedBy: session.user.id, updatedAt: now },
+      });
+    await tx
+      .insert(setting)
+      .values({ key: "site.theme", value: theme, updatedBy: session.user.id, updatedAt: now })
+      .onConflictDoUpdate({
+        target: setting.key,
+        set: { value: theme, updatedBy: session.user.id, updatedAt: now },
       });
     await tx
       .insert(setting)
@@ -161,6 +177,7 @@ export async function saveSiteSettings(
       seoTitle: seo.title,
       bankTransferConfigured: Boolean(bankTransfer.accountName || bankTransfer.accountNo),
       directoryEnabled,
+      themePreset: theme.preset,
     },
   });
 

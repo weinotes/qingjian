@@ -33,7 +33,7 @@ const items = [
 export function AdminNav({ allowedCapabilities }: { allowedCapabilities: Capability[] }) {
   const pathname = usePathname();
   return (
-    <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-ink/10 pb-2 text-sm">
+    <nav className="mb-6 flex gap-1 overflow-x-auto border-b border-ink/10 text-sm">
       {items
         .filter((item) => !item.capability || allowedCapabilities.includes(item.capability))
         .map((item) => {
@@ -48,8 +48,10 @@ export function AdminNav({ allowedCapabilities }: { allowedCapabilities: Capabil
             <Link
               key={item.href}
               href={item.href}
-              className={`shrink-0 rounded-full px-4 py-1.5 font-medium transition-colors ${
-                active ? "bg-ink text-paper" : "text-ink/65 hover:bg-ink/5 hover:text-ink"
+              className={`shrink-0 border-b-2 px-3.5 py-2 font-medium transition-colors ${
+                active
+                  ? "border-bamboo bg-bamboo/5 text-bamboo"
+                  : "border-transparent text-ink/65 hover:border-ink/15 hover:text-ink"
               }`}
             >
               {item.label}

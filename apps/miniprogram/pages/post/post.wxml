@@ -1,0 +1,13 @@
+<view class="container">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <view wx:if="{{!loading && post}}" class="card">
+    <view class="title">{{post.title}}</view>
+    <view class="muted" style="margin-bottom: 20rpx;">
+      {{post.categoryName}}{{post.categoryName ? " · " : ""}}{{post.date}}
+    </view>
+    <view wx:if="{{post.excerpt}}" class="muted" style="margin-bottom: 20rpx;">{{post.excerpt}}</view>
+    <rich-text nodes="{{post.contentHtml}}"></rich-text>
+  </view>
+</view>

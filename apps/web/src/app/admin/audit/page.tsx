@@ -16,6 +16,7 @@ const actionLabels: Record<string, string> = {
   "system.apply_template": "应用站点模板",
   "api.token_rotate": "生成/重置 API 令牌",
   "api.token_revoke": "停用 API 令牌",
+  "account.password_change": "修改登录密码",
   "notification.template_save": "更新通知模板",
   "webhook.endpoint_add": "添加 Webhook",
   "webhook.endpoint_toggle": "切换 Webhook 状态",
@@ -179,11 +180,19 @@ export default async function AdminAuditPage({
 
   return (
     <div>
-      <div>
-        <h1 className="font-serif-cn text-2xl font-bold">操作日志</h1>
-        <p className="mt-1 text-sm text-ink/60">
-          查询管理员与会员的关键操作记录，每页 {PAGE_SIZE} 条，按时间倒序翻页。
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-serif-cn text-2xl font-bold">操作日志</h1>
+          <p className="mt-1 text-sm text-ink/60">
+            查询管理员与会员的关键操作记录，每页 {PAGE_SIZE} 条，按时间倒序翻页。
+          </p>
+        </div>
+        <Link
+          href={`/admin/audit/export${filterParams.toString() ? `?${filterParams.toString()}` : ""}`}
+          className="inline-flex h-10 items-center rounded-full border border-ink/15 px-4 text-sm font-medium text-ink/80 hover:bg-ink/5"
+        >
+          导出 CSV
+        </Link>
       </div>
 
       <form

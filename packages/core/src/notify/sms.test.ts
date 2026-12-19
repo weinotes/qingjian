@@ -39,7 +39,9 @@ describe("SMS adapter", () => {
     expect(result.ok).toBe(true);
     expect(captured.url).toBe("https://sms.example.org/send");
     expect(captured.init?.method).toBe("POST");
-    expect((captured.init?.headers as Record<string, string>).authorization).toBe("Bearer secret");
+    expect((captured.init?.headers as Record<string, string> | undefined)?.authorization).toBe(
+      "Bearer secret",
+    );
     expect(JSON.parse(String(captured.init?.body))).toEqual({
       to: "13800000000",
       content: "验证码 1234",

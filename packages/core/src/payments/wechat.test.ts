@@ -73,7 +73,7 @@ describe("WeChat Pay V3 helpers", () => {
       captured = {
         url,
         body: String(init?.body),
-        authorization: (init?.headers as Record<string, string>).authorization,
+        authorization: (init?.headers as Record<string, string> | undefined)?.authorization,
       };
       return new Response(JSON.stringify({ code_url: "weixin://wxpay/bizpayurl?pr=abc" }), {
         status: 200,

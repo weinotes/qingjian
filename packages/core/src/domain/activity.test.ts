@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_ACTIVITY_REGISTRATION_FIELDS,
   decideRegistrationStatus,
+  formatShanghaiDay,
   getActivityRegistrationFields,
   isRegistrationWindowOpen,
+  selectActivitiesStartingOn,
   validateActivityRegistrationData,
   validateActivityRegistrationFields,
 } from "./activity";
@@ -52,6 +54,29 @@ describe("activity registration rules", () => {
         now,
       }),
     ).toBe(false);
+  });
+});
+
+describe("activity start reminders", () => {
+  it("formats instants in Asia/Shanghai across the UTC day boundary", () => {
+    expect(formatShanghaiDay(new Date("2026-12-20T15:59:59Z"))).toBe("2026-12-20");
+    expect(formatShanghaiDay(new Date("2026-12-20T16:00:00Z"))).toBe("2026-12-21");
+  });
+
+  it("selects only activities starting on the given Shanghai day", () => {
+    const activities = [
+      { id: "same-evening", startAt: new Date("2026-12-20T22:00:00+08:00") },
+      { id: "early-morning", startAt: new Date("2026-12-21T00:30:00+08:00") },
+      { id: "next-day-utc", startAt: new Date("2026-12-20T16:30:00Z") },
+      { id: "unscheduled", startAt: null },
+    ];
+    expect(selectActivitiesStartingOn(activities, "2026-12-21").map((item) => item.id)).toEqual([
+      "early-morning",
+      "next-day-utc",
+    ]);
+    expect(selectActivitiesStartingOn(activities, "2026-12-20").map((item) => item.id)).toEqual([
+      "same-evening",
+    ]);
   });
 });
 

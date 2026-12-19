@@ -1,0 +1,46 @@
+<view class="container">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+
+  <view wx:if="{{site}}" class="card">
+    <view class="title">{{site.name}}</view>
+    <view wx:if="{{site.slogan}}" class="muted">{{site.slogan}}</view>
+    <view wx:if="{{site.description}}" class="muted" style="margin-top: 12rpx;">{{site.description}}</view>
+  </view>
+
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <block wx:if="{{!loading && !error}}">
+    <view class="card">
+      <view class="title">最新公告</view>
+      <view wx:if="{{posts.length === 0}}" class="muted">暂无公开内容</view>
+      <view wx:for="{{posts}}" wx:key="id" class="item" data-slug="{{item.slug}}" bindtap="openPost">
+        <view style="font-weight: 600;">{{item.title}}</view>
+        <view class="muted">{{item.categoryName}}{{item.categoryName ? " · " : ""}}{{item.date}}</view>
+      </view>
+      <view style="margin-top: 20rpx;">
+        <view class="btn btn-ghost" bindtap="goPosts">查看全部文章</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="title">近期活动</view>
+      <view wx:if="{{activities.length === 0}}" class="muted">暂无活动</view>
+      <view wx:for="{{activities}}" wx:key="id" class="item">
+        <view style="font-weight: 600;">{{item.title}}</view>
+        <view class="muted">{{item.time}}{{item.location ? " · " + item.location : ""}} · {{item.feeText}}</view>
+        <view wx:if="{{item.summary}}" class="muted">{{item.summary}}</view>
+      </view>
+      <view style="margin-top: 20rpx;">
+        <view class="btn btn-ghost" bindtap="goActivities">查看全部活动</view>
+      </view>
+    </view>
+
+    <view class="card">
+      <view class="title">征文投稿</view>
+      <view class="muted">查看正在征稿的征文启事，投稿请前往官网电脑或手机浏览器登录会员账号完成。</view>
+      <view style="margin-top: 20rpx;">
+        <view class="btn btn-ghost" bindtap="goPapers">查看征文列表</view>
+      </view>
+    </view>
+  </block>
+</view>

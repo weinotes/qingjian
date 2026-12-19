@@ -6,7 +6,7 @@ English | [简体中文](README.zh-CN.md)
 
 Qingjian (青简, pronounced roughly "ching-jyen") is an open-source, self-hosted CMS for academic societies, associations, and research institutes — content, membership, dues, and event registration in one place.
 
-> Status: v0.1 MVP release candidate. The content portal, membership, offline bank-transfer reconciliation, event registration, admin console and self-hosted deployment are implemented. WeChat Pay, Alipay, SMS, refunds and invoicing are scheduled for later releases.
+> Status: v0.2 operations enhancements (2026-12-19). The content portal, membership, dues (bank-transfer reconciliation plus WeChat Pay and Alipay), event registration and check-in, call for papers, elections, Open API / Webhooks and a read-only WeChat mini program starter are implemented. The upgrade test matrix, the Taro mini program and the mobile app are scheduled for later releases.
 
 ## Why Qingjian
 
@@ -59,6 +59,7 @@ Qingjian is built for one very specific job: **the secretariat of a membership-b
 | [10 Roadmap](docs/10_roadmap.md) | Version milestones and assumptions to validate |
 | [11 Upgrade, Compatibility and Extensibility](docs/11_upgrade_compatibility_and_extensibility.md) | Compatibility contract, deprecation policy, migration discipline, extension boundaries, release gates |
 | [12 Sichuan Mao Poetry Research Association Template](docs/12_sichuan_mao_poetry_template.md) | First production template, default sections/pages and pre-launch confirmation checklist |
+| [13 Security, Compliance & Privacy Guide](docs/13_security_and_privacy.md) | Accounts & secrets, personal information protection, backup/DR, compliance self-check and launch security checklist |
 
 > The design documents under `docs/` are currently written in Simplified Chinese, as the primary audience is Chinese academic societies.
 

@@ -1,0 +1,15 @@
+<view class="container">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <view wx:if="{{!loading && paper}}" class="card">
+    <view style="margin-bottom: 8rpx;">
+      <text class="tag">{{paper.statusLabel}}</text>
+      <text wx:if="{{paper.closesText}}" class="muted">截止 {{paper.closesText}}</text>
+    </view>
+    <view class="title">{{paper.title}}</view>
+    <view wx:if="{{paper.summary}}" class="muted" style="margin-bottom: 20rpx;">{{paper.summary}}</view>
+    <rich-text nodes="{{paper.contentHtml}}"></rich-text>
+    <view class="muted" style="margin-top: 24rpx;">如需投稿，请前往官网登录会员账号后在征文页面提交稿件。</view>
+  </view>
+</view>

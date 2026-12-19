@@ -7,9 +7,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.2.0] - 2026-12-19
+
+> v0.2 operations enhancements, with some v0.3 capabilities pulled forward: elections, donations registry, outbound webhooks, public member directory and the native read-only WeChat mini program starter. The upgrade test matrix, OpenAPI contract diff, deprecation warnings, Taro mini program and mobile app remain on the roadmap.
+
 
 ### Added
+
+- Full UI redesign in the style of Chinese academic societies / associations / research societies: new design tokens (ink `#1C1F23`, paper `#F6F1E6` with subtle texture, palace-wall red `#9E2A2B` primary, light gold accent `#B08A4A`), smaller card radii, serif headings with red bar / red diamond ornaments; portal header rebuilt as dark utility bar + masthead + palace-red nav with active state and search; multi-column dark footer; homepage rebuilt (dark red-glow hero with logo ring, pinned notice strip, 通知公告 date-tile list, 学术活动, 会员服务 quick grid, per-category sections, 组织概况 pills, membership CTA band); member center and admin layouts rebuilt with matching dark top bars, red tab navigation and consistent tables/cards; login/register cards get the red top rule; brand mark recoloured to a palace-red seal with paper + light-gold diamonds (BrandMark, favicon, logo SVGs and regenerated PWA icons); dashboard scope copy refreshed; org-type accents now use a red family (宫墙红 / 绛紫红 / 朱砂深红); documentation brand palette updated
+
+- Account password change: any signed-in user (member or admin) can change their password at `/account/password` (current password verification, minimum 8 chars, confirmation check); success revokes all sessions, signs the user out and redirects to `/login?password_changed=1` with a notice; linked from the admin header (修改密码) and the member center; audited as `account.password_change`
+- Audit log CSV export: `/admin/audit/export` (audit.view) honours the same keyword/action/target/date filters as the audit page, exports up to 10000 rows with formula-safe CSV, and the audit page gains an 导出 CSV button
+
+- WeChat mini program starter (native, zero-build, `apps/miniprogram`): read-only pages for home (site profile, latest posts, upcoming activities, papers entry), post list and detail (rich-text), activity list, call-for-papers list and detail, all backed by the `/api/v1` Open API with a Bearer token configured in `apps/miniprogram/config.js`; includes `project.config.json`, `sitemap.json`, shared styles and a README covering domain whitelisting and token safety notes
+- Open API: `GET /api/v1/papers/[slug]` returning a published call's summary and rendered HTML (draft → 404); listed on the admin 开放 API page
+- `docs/09_app_and_miniprogram_plan.md` records the delivered native starter and what remains for Taro/Expo
+
+- Activity start reminders (`activities.remind`, daily 08:00): sends a deduplicated in-app notification plus optional SMTP email to confirmed/attended registrants of published activities starting the next day (Asia/Shanghai), respecting the `activity.registration` notification template
+- Reconciliation record export: `/admin/reconcile/export` (orders.view) downloads a CSV of the last 100 reconcile runs with counts, anomaly details and notes; linked from the 支付对账 page
+- PWA install prompt: a dismissible "安装到主屏幕" banner driven by `beforeinstallprompt` (remembers dismissal in localStorage)
+- Operations & compliance documentation: `docs/13_security_and_privacy.md` covering accounts/secrets, personal information protection, backup/DR, payment compliance notes, an 等保二级 self-check table and a pre-launch security checklist (linked from both READMEs)
+
+- Chinese-only interface decision: public portal and admin ship in Chinese for domestic users; no locale switcher or translated UI
+- Theme settings: three colour presets (宣纸墨绿 default / 赭石暖纸 / 素白墨黑) plus an optional custom CSS box (max 5000 chars, closing `</style>` neutralised) in 系统设置; the root layout applies the preset's paper/ink CSS variables alongside the organisation-type accent and injects the custom CSS; core `getThemePreset` / `normalizeCustomCss` helpers with unit tests
+- Portal site search: `/search?q=` searches published public posts, published pages, published activities and public calls for papers (grouped results with snippets, empty-state guidance); inner pages get a compact search form in the portal header (a 搜索 link on mobile), the homepage utility bar links to 站内搜索
 
 - Payment reconciliation (`payments.reconcile`, daily 03:30): queries the WeChat Pay / Alipay channel for online payments still `created` within the last 7 days — WeChat `GET /v3/pay/transactions/out-trade-no/{no}` and Alipay `alipay.trade.query` with RSA2 verification of the raw response node; channel SUCCESS with matching amount auto-settles the order (payment paid, order paid, membership extended, audit + notification), closed/not-found closes the local pending payment, amount mismatches and query failures are recorded as anomalies; every run is stored in the new `payment_reconcile_run` table (migration 0011) and shown on the new admin page `/admin/reconcile` (orders.view) together with pending online payments; core query helpers and a reconcile decision function with unit tests
 - Admin navigation entry 支付对账 under finance/orders
@@ -104,3 +125,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Field keys are no longer force-lowercased, so camelCase archive keys such as `researchField` survive the membership/activity form round trip instead of silently dropping the value.
 - Generated member numbers (`QJ-YYYY-NNNN`) now derive from the highest number already issued for the year rather than the member row count, which could collide after imports or resignations.
 - Order and payment copy follows the organisation type preset instead of hardcoding 研究会/学会 wording.
+- Offline payment confirmation is extracted into `confirmOfflinePayment` and claims the order with an atomic conditional update, so concurrent or repeated confirmations apply payment, audit, notification and webhook only once; covered by a database-backed concurrency/idempotency test (`offline.test.ts`, skipped without `DATABASE_URL`).
+- Activity start reminder day selection moved to `selectActivitiesStartingOn` / `formatShanghaiDay` in `@qingjian/core` with unit tests across the Asia/Shanghai day boundary.
+- Repo-wide oxlint gate (`pnpm lint`, wired into CI) with zero warnings.
+- Mini program starter, PWA manifest, app icon and design tokens now use the palace-red / ink / paper brand palette.
+- Custom CSS strips `@import` rules in addition to neutralising `</style>`; site search escapes `%`/`_` wildcards; the footer activity link follows the organisation type term.

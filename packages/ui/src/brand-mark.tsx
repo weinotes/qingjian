@@ -14,7 +14,7 @@ export function BrandMark({
       aria-label="青简 Qingjian"
       {...props}
     >
-      <circle cx="64" cy="64" r="60" fill="#0F3D3A" />
+      <circle cx="64" cy="64" r="60" fill="#9E2A2B" />
       <g fill="none" strokeWidth="9" strokeLinejoin="round">
         <rect
           x="24"
@@ -23,7 +23,7 @@ export function BrandMark({
           height="52"
           rx="8"
           transform="rotate(45 50 64)"
-          stroke="#F7F3E8"
+          stroke="#F6F1E6"
         />
         <rect
           x="52"
@@ -32,7 +32,7 @@ export function BrandMark({
           height="52"
           rx="8"
           transform="rotate(45 78 64)"
-          stroke="#D0654B"
+          stroke="#F0D6A4"
         />
       </g>
     </svg>

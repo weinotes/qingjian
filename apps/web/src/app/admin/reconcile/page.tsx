@@ -44,7 +44,15 @@ export default async function AdminReconcilePage() {
 
   return (
     <div>
-      <h1 className="font-serif-cn text-2xl font-bold">支付对账</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-serif-cn text-2xl font-bold">支付对账</h1>
+        <a
+          href="/admin/reconcile/export"
+          className="inline-flex h-10 items-center rounded-full border border-ink/15 px-4 text-sm font-medium text-ink/80 hover:bg-ink/5"
+        >
+          导出对账记录
+        </a>
+      </div>
       <p className="mt-1 text-sm text-ink/60">
         后台任务 <code className="rounded bg-ink/5 px-1">payments.reconcile</code> 每日 03:30 主动查询近 7 天待支付的在线支付订单：渠道已成功且金额一致则自动补单入账；渠道已关闭或不存在则关闭本地待支付流水；金额不一致或查询失败会记录在下方「异常」。需在环境变量中配置 <code className="rounded bg-ink/5 px-1">WECHAT_PAY_*</code> 或 <code className="rounded bg-ink/5 px-1">ALIPAY_*</code> 才会真正查询渠道。
       </p>

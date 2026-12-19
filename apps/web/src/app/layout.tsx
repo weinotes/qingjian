@@ -1,10 +1,11 @@
 import type { Metadata, Viewport } from "next";
 import type { CSSProperties, ReactNode } from "react";
 
-import { getOrgPreset } from "@qingjian/core";
+import { getOrgPreset, getThemePreset } from "@qingjian/core";
 
+import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
 import { ServiceWorkerRegister } from "@/components/sw-register";
-import { getSeoSettings, getSiteConfig } from "@/lib/site";
+import { getSeoSettings, getSiteConfig, getThemeSettings } from "@/lib/site";
 
 import "./globals.css";
 
@@ -45,15 +46,20 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: "#0F3D3A",
+  themeColor: "#9E2A2B",
   width: "device-width",
   initialScale: 1,
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const site = await getSiteConfig();
+  const [site, theme] = await Promise.all([getSiteConfig(), getThemeSettings()]);
   const preset = getOrgPreset(site.type);
-  const accentStyle = { "--color-bamboo": preset.accent } as CSSProperties;
+  const themePreset = getThemePreset(theme.preset);
+  const accentStyle = {
+    "--color-bamboo": preset.accent,
+    "--color-paper": themePreset.paper,
+    "--color-ink": themePreset.ink,
+  } as CSSProperties;
 
   return (
     <html lang="zh-CN">
@@ -62,8 +68,12 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         data-org-type={site.type}
         style={accentStyle}
       >
+        {theme.customCss ? (
+          <style dangerouslySetInnerHTML={{ __html: theme.customCss }} />
+        ) : null}
         {children}
         <ServiceWorkerRegister />
+        <PwaInstallPrompt />
       </body>
     </html>
   );

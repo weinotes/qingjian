@@ -33,6 +33,7 @@ export * from "./domain/org";
 export * from "./domain/org-templates";
 export * from "./domain/election";
 export * from "./domain/notification-template";
+export * from "./domain/theme";
 export * from "./domain/csv";
 export * from "./domain/markdown";
 export * from "./notify/email";

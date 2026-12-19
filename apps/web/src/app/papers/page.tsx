@@ -33,7 +33,7 @@ export default async function PapersPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8">
         <h1 className="font-serif-cn text-3xl font-bold">征文投稿</h1>
         <p className="mt-2 text-sm text-ink/60">登录会员账号后可在征稿期内在线投稿，秘书处评审后将通过站内通知反馈结果。</p>
 

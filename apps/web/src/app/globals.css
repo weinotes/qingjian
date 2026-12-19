@@ -1,12 +1,19 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0f3d3a;
-  --color-paper: #f7f3e8;
-  --color-cinnabar: #d0654b;
-  --color-bamboo: #2f7d6c;
-  --font-serif-cn: "Songti SC", "STSong", "Noto Serif CJK SC", "Source Han Serif SC", serif;
-  --font-sans-cn: -apple-system, "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+  /* 墨、宣纸、宫墙红：中国学会 / 协会 / 研究会官网的克制配色 */
+  --color-ink: #1c1f23;
+  --color-paper: #f6f1e6;
+  --color-cinnabar: #b5483a;
+  --color-bamboo: #9e2a2b;
+  --color-gold: #b08a4a;
+  /* 学会类站点以方正、克制为美：收敛大圆角 */
+  --radius-3xl: 0.5rem;
+  --radius-2xl: 0.375rem;
+  --radius-xl: 0.3rem;
+  --radius-lg: 0.25rem;
+  --font-serif-cn: "Songti SC", "STSong", "SimSun", "Noto Serif CJK SC", "Source Han Serif SC", serif;
+  --font-sans-cn: -apple-system, "Segoe UI", "Helvetica Neue", "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
 }
 
 :root {
@@ -20,19 +27,73 @@ html {
 
 body {
   background-color: var(--color-paper);
+  background-image: radial-gradient(rgba(28, 31, 35, 0.03) 1px, transparent 1px);
+  background-size: 22px 22px;
   color: var(--color-ink);
   font-family: var(--font-sans-cn);
   text-rendering: optimizeLegibility;
 }
 
 ::selection {
-  background-color: rgb(208 101 75 / 0.25);
+  background-color: rgb(158 42 43 / 0.22);
+}
+
+/* 页面主标题：左侧宫墙红竖条（首页横幅标题除外） */
+h1.font-serif-cn:not(.site-hero) {
+  position: relative;
+  padding-left: 0.85rem;
+}
+
+h1.font-serif-cn:not(.site-hero)::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 4px;
+  height: 1.02em;
+  border-radius: 1px;
+  background-color: var(--color-bamboo);
+}
+
+
+h2.font-serif-cn {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+h2.font-serif-cn::before {
+  content: "";
+  width: 0.45rem;
+  height: 0.45rem;
+  background-color: var(--color-bamboo);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+/* 栏目小标题：红菱点缀 */
+.society-heading {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  font-family: var(--font-serif-cn);
+  font-weight: 700;
+}
+
+.society-heading::before {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  background-color: var(--color-bamboo);
+  transform: rotate(45deg);
+  flex-shrink: 0;
 }
 
 .rich-text {
   font-size: 15px;
   line-height: 1.9;
-  color: color-mix(in srgb, var(--color-ink) 88%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 90%, transparent);
   word-break: break-word;
 }
 
@@ -47,6 +108,8 @@ body {
   line-height: 1.4;
   font-weight: 700;
   margin-top: 1.6em;
+  padding-left: 0.6rem;
+  border-left: 3px solid var(--color-bamboo);
 }
 
 .rich-text h3 {
@@ -85,21 +148,21 @@ body {
 }
 
 .rich-text blockquote {
-  border-left: 3px solid rgb(208 101 75 / 0.6);
+  border-left: 3px solid rgb(158 42 43 / 0.55);
   padding-left: 1rem;
-  color: color-mix(in srgb, var(--color-ink) 70%, transparent);
+  color: color-mix(in srgb, var(--color-ink) 72%, transparent);
 }
 
 .rich-text code {
   border-radius: 4px;
-  background: rgb(15 61 58 / 0.07);
+  background: rgb(28 31 35 / 0.07);
   padding: 0.1em 0.35em;
   font-size: 0.9em;
 }
 
 .rich-text pre {
   overflow-x: auto;
-  border-radius: 0.75rem;
+  border-radius: 0.375rem;
   background: var(--color-ink);
   padding: 1rem;
   color: var(--color-paper);
@@ -112,5 +175,5 @@ body {
 }
 
 .rich-text hr {
-  border-color: rgb(15 61 58 / 0.12);
+  border-color: rgb(28 31 35 / 0.12);
 }

@@ -29,7 +29,7 @@ export default async function RegisterPage() {
             </span>
           </span>
         </div>
-        <div className="mt-8 rounded-3xl border border-ink/10 bg-white/70 p-7 shadow-sm">
+        <div className="mt-8 rounded-2xl border border-ink/10 border-t-4 border-t-bamboo bg-white/80 p-7 shadow-sm">
           <h1 className="font-serif-cn text-xl font-bold">注册会员账号</h1>
           <p className="mt-1.5 text-sm text-ink/60">注册后即可在线提交入会申请。</p>
           <RegisterForm />

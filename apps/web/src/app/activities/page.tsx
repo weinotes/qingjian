@@ -39,7 +39,7 @@ export default async function ActivitiesPage() {
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
-      <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:px-8">
+      <main className="mx-auto w-full max-w-6xl flex-1 px-5 py-10 sm:px-8">
         <h1 className="font-serif-cn text-3xl font-bold">学术活动</h1>
         <p className="mt-2 text-sm text-ink/60">会议、年会与学术交流活动，在线报名。</p>
 

@@ -1,8 +1,9 @@
 export const colors = {
-  inkTeal: "#0F3D3A",
-  paper: "#F7F3E8",
-  cinnabar: "#D0654B",
-  bamboo: "#2F7D6C",
+  ink: "#1C1F23",
+  paper: "#F6F1E6",
+  palaceRed: "#9E2A2B",
+  gold: "#B08A4A",
+  cinnabar: "#B5483A",
 } as const;
 
 export const radii = {

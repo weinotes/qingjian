@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { desc, page, post } from "@qingjian/core";
+import { desc, page } from "@qingjian/core";
 
 import { deletePageAction } from "@/lib/admin/content-actions";
 import { getDb } from "@/lib/db";

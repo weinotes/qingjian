@@ -1,0 +1,16 @@
+<view class="container">
+  <view wx:if="{{error}}" class="error">{{error}}</view>
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+  <view wx:if="{{!loading && !error && papers.length === 0}}" class="empty">暂无征文启事</view>
+
+  <block wx:if="{{!loading && papers.length > 0}}">
+    <view wx:for="{{papers}}" wx:key="id" class="card" data-slug="{{item.slug}}" bindtap="openPaper">
+      <view style="margin-bottom: 8rpx;">
+        <text class="tag">{{item.statusLabel}}</text>
+        <text wx:if="{{item.closesText}}" class="muted">{{item.closesText}}</text>
+      </view>
+      <view class="title">{{item.title}}</view>
+      <view wx:if="{{item.summary}}" class="muted">{{item.summary}}</view>
+    </view>
+  </block>
+</view>

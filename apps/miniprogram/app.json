@@ -1,0 +1,19 @@
+{
+  "pages": [
+    "pages/index/index",
+    "pages/posts/posts",
+    "pages/post/post",
+    "pages/activities/activities",
+    "pages/papers/papers",
+    "pages/paper/paper"
+  ],
+  "window": {
+    "navigationBarBackgroundColor": "#9e2a2b",
+    "navigationBarTextStyle": "white",
+    "navigationBarTitleText": "青简",
+    "backgroundColor": "#f6f1e6",
+    "backgroundTextStyle": "dark"
+  },
+  "style": "v2",
+  "sitemapLocation": "sitemap.json"
+}

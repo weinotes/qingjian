@@ -1,9 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
   <title id="title">青简 · Qingjian</title>
-  <desc id="desc">墨青色圆形徽章内是两枚相扣的圆角菱形，左为纸白、右为朱砂，取传统方胜纹。</desc>
-  <circle cx="64" cy="64" r="60" fill="#0F3D3A"/>
+  <desc id="desc">宫墙红圆形徽章内是两枚相扣的圆角菱形，左为纸白、右为浅金，取传统方胜纹。</desc>
+  <circle cx="64" cy="64" r="60" fill="#9E2A2B"/>
   <g fill="none" stroke-width="9" stroke-linejoin="round">
-    <rect x="24" y="38" width="52" height="52" rx="8" transform="rotate(45 50 64)" stroke="#F7F3E8"/>
-    <rect x="52" y="38" width="52" height="52" rx="8" transform="rotate(45 78 64)" stroke="#D0654B"/>
+    <rect x="24" y="38" width="52" height="52" rx="8" transform="rotate(45 50 64)" stroke="#F6F1E6"/>
+    <rect x="52" y="38" width="52" height="52" rx="8" transform="rotate(45 78 64)" stroke="#F0D6A4"/>
   </g>
 </svg>

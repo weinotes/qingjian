@@ -103,8 +103,10 @@ Caddy（自动 HTTPS / 反代）
 | `orders.expire` | 每 15 分钟 | 关闭超时未支付的会费订单 |
 | `membership.expire` | 每日 | 将到期的有效会员标记为已过期 |
 | `notifications.renewal` | 每日 | 到期前 30 / 7 / 1 天发送续费提醒 |
+| `payments.reconcile` | 每日 03:30 | 查询线上支付状态、补偿入账并记录对账异常 |
+| `activities.remind` | 每日 08:00 | 通知次日开始活动的已确认/已签到报名人 |
 
-v0.1 的会员名册、报名名单与订单报表使用同步流式 CSV 导出，站内通知与可选 SMTP 邮件在业务事务完成后直接投递，不注册空壳队列。微信/支付宝主动对账、统一通知重试和异步大报表队列分别在 v0.2 接入对应能力时再加入。
+会员名册、报名名单与订单报表使用同步流式 CSV 导出，站内通知与可选 SMTP 邮件在业务事务完成后投递。所有注册到 pg-boss 的队列都绑定了真实处理器，不保留空壳占位队列。
 
 ## 渲染与缓存策略
 
@@ -117,7 +119,7 @@ v0.1 的会员名册、报名名单与订单报表使用同步流式 CSV 导出�
 
 - 全站响应式（Mobile-first）：公开门户与会员中心以手机浏览器（含微信内置浏览器）为主场景，后台桌面优先、核心操作移动可用；细则与验收标准见 `08_responsive_and_multidevice.md`。
 - 设计 Token 与组件沉淀在 `packages/ui`，Web 与未来客户端共用同一套视觉规范。
-- App 与小程序预留依赖前文边界约定：业务只存在于 `packages/core` 与公开 API，不依赖 Next.js 专属通道；v0.3 的 `/api/v1`（Hono 薄层 + OpenAPI + 令牌认证）即为 App 与小程序的服务入口，客户端技术方案（Expo React Native + Taro）见 `09_app_and_miniprogram_plan.md`。
+- App 与小程序依赖前文边界约定：业务存在于 `packages/core` 与只读 `/api/v1`，不依赖 Next.js 专属通道；v0.2 已提供 Bearer 令牌保护的内容 API 和原生只读小程序起步版，后续 Taro / Expo 客户端方案见 `09_app_and_miniprogram_plan.md`。
 - 推送设备令牌等模型后置占位（见 `04_data_model.md`），不在 MVP 建表。
 
 ## 安全基线

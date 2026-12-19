@@ -1,4 +1,10 @@
-[English](README.md) | 简体中文
+中文 | [English](README.md)
+
+[![CI](https://github.com/weinotes/qingjian/actions/workflows/ci.yml/badge.svg)](https://github.com/weinotes/qingjian/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/weinotes/qingjian/actions/workflows/codeql.yml/badge.svg)](https://github.com/weinotes/qingjian/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/weinotes/qingjian/badge)](https://securityscorecards.dev/viewer/?uri=github.com/weinotes/qingjian)
+[![Release](https://img.shields.io/github/v/release/weinotes/qingjian.svg)](https://github.com/weinotes/qingjian/releases)
+[![License](https://img.shields.io/github/license/weinotes/qingjian.svg)](LICENSE)
 
 <p align="left"><img src="assets/branding/logo_horizontal_zh.svg" alt="青简 Qingjian" width="260"></p>
 
@@ -16,7 +22,7 @@
 
 - **内容门户**——栏目、公告、文章、单页，对搜索引擎友好
 - **会员管理**——在线入会申请、审核、会员档案、有效期生命周期
-- **会费**——会员类型定价、订单、对公转账核销、续费提醒（线上支付预留扩展）
+- **会费**——会员类型定价、订单、对公转账核销、按配置启用的微信/支付宝、退款登记、开票跟踪与续费提醒
 - **活动报名**——活动发布、报名表单、名额与候补、名单导出
 - **管理后台**——角色权限控制、审计日志、通知、系统设置
 
@@ -24,7 +30,7 @@
 
 - **开源免费、数据自持**——数据始终在组织自己手里。
 - **低运维优先**——一条 Docker Compose 命令部署，默认配置面向 2C4G 低配服务器。
-- **响应式多端适配**——一套代码适配手机浏览器、平板与桌面，微信内置浏览器专项兼容；手机端即完整功能入口，不依赖 App，并为未来 App 预留 API 分层。
+- **响应式多端适配**——一套代码适配手机浏览器、平板与桌面，微信内置浏览器专项兼容；手机端即完整功能入口，不依赖 App，并提供面向未来客户端的只读 API。
 - **升级不丢数据**——向前兼容的迁移策略，升级前自动备份。
 - **贴合国内环境**——不强制依赖第三方云服务，适配备案、国内支付渠道与对公转账核销流程。
 
@@ -60,6 +66,9 @@
 | [11 升级兼容与扩展边界规范](docs/11_upgrade_compatibility_and_extensibility.md) | 兼容承诺、弃用政策、迁移纪律、扩展边界、发布门禁 |
 | [12 四川省毛泽东诗词研究会站点模板](docs/12_sichuan_mao_poetry_template.md) | 首个真实落地模板、默认栏目与单页、上线前确认清单 |
 | [13 安全合规与隐私指引](docs/13_security_and_privacy.md) | 账号与密钥、个人信息保护、备份容灾、等保二级自查与上线安全清单 |
+| [治理规范](GOVERNANCE.md) | 维护者职责、决策机制、DCO 贡献、发布与安全流程 |
+| [支持说明](SUPPORT.md) | 支持版本、社区支持渠道与响应目标 |
+| [第三方声明](THIRD_PARTY_NOTICES.md) | 生产依赖许可证与必须保留的署名 |
 
 ## 快速开始（开发环境）
 
@@ -80,7 +89,7 @@ pnpm dev                        # 同时启动 web（3000）与 worker
 - 管理后台：<http://localhost:3000/login>（管理员登录后可在「系统设置」中修改站点信息或切换组织类型）
 - 仅启动 Web：`pnpm --filter @qingjian/web dev`
 - 仅启动 Worker：`pnpm --filter @qingjian/worker dev`
-- 本地校验：`pnpm typecheck`、`pnpm test`、`pnpm db:check`、`pnpm security:audit`、`pnpm --filter @qingjian/web build`
+- 本地校验：`pnpm lint`、`pnpm typecheck`、`pnpm test`、`pnpm db:check`、`pnpm licenses:check`、`pnpm security:audit`、`pnpm --filter @qingjian/web build`
 
 ## 生产部署（Docker Compose）
 
@@ -102,6 +111,11 @@ bash deploy/scripts/install.sh    # 构建镜像、执行迁移并启动 postgre
 ## 许可证
 
 基于 [Apache License 2.0](LICENSE) 开源。
+
+项目版权与作者信息见 [NOTICE](NOTICE) 和 [AUTHORS](AUTHORS)。第三方许可证和
+已审查例外见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)、
+[THIRD_PARTY_LICENSES.json](THIRD_PARTY_LICENSES.json) 和
+[LICENSE_EXCEPTIONS.md](LICENSE_EXCEPTIONS.md)。
 
 ---
 

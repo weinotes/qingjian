@@ -7,6 +7,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- Open-source legal baseline: canonical maintainer record in `AUTHORS`, Apache-2.0 and author metadata in every workspace `package.json`, SPDX/copyright headers across source and configuration files, and third-party license inventory generation in `THIRD_PARTY_LICENSES.json`
+- License compliance policy (`pnpm licenses:check`) covering 115 production packages plus `THIRD_PARTY_NOTICES.md` and `LICENSE_EXCEPTIONS.md`; documents LGPL-3.0-or-later libvips obligations and CC-BY-4.0 attribution for caniuse-lite while rejecting GPL/AGPL/unknown licenses
+- Community governance files: `SUPPORT.md`, `GOVERNANCE.md`, `CODEOWNERS`, issue forms, pull request template, Dependabot, `.gitattributes`, local pre-commit hooks and DCO verification
+- GitHub supply-chain workflows: CodeQL, Dependency Review, OpenSSF Scorecard and a signed-tag release pipeline producing source archives, CycloneDX SBOM, SHA256SUMS, provenance attestations and Sigstore signatures
+- README badges and documentation links for CI, CodeQL, Scorecard, releases, license, governance, support and third-party notices
+
+### Changed
+
+- Adopted Contributor Covenant 2.1, aligned the security acknowledgment target to 24 hours, standardized code comments to English, and documented DCO sign-off requirements for future contributions
+- Corrected README, payment documentation and architecture documentation to match the implemented v0.2 payment and worker features
+
+### Fixed
+
+- Removed static key-shaped fixtures from payment tests so history-wide gitleaks scanning passes without suppressing the rule
+
 ## [0.2.0] - 2026-12-19
 
 > v0.2 operations enhancements, with some v0.3 capabilities pulled forward: elections, donations registry, outbound webhooks, public member directory and the native read-only WeChat mini program starter. The upgrade test matrix, OpenAPI contract diff, deprecation warnings, Taro mini program and mobile app remain on the roadmap.
@@ -115,9 +134,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- v0.1 explicitly scopes dues collection to bank transfer and finance reconciliation. WeChat Pay, Alipay, active reconciliation, refunds and invoicing remain documented integration points for v0.2.
-- Removed three unimplemented pg-boss placeholder queues (`payments.reconcile`, `notifications.send`, `exports.generate`) so the worker only advertises handlers that actually run.
-- Updated README, roadmap, MVP scope, architecture, payment design, data model and admin copy to match the implemented v0.1 state.
+- v0.2 extends the v0.1 bank-transfer baseline with configured WeChat Pay / Alipay channels, signed callbacks, active reconciliation, refunds and invoice tracking.
+- Registered pg-boss queues now cover order expiry, membership expiry, renewal reminders, payment reconciliation and activity reminders; every registered queue has a real handler.
+- README, roadmap, MVP scope, architecture, payment design, data model and admin copy were updated to match the implemented v0.2 state.
 
 ### Fixed
 

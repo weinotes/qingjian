@@ -1,4 +1,10 @@
-English | [简体中文](README.zh-CN.md)
+[简体中文](README.zh-CN.md) | English
+
+[![CI](https://github.com/weinotes/qingjian/actions/workflows/ci.yml/badge.svg)](https://github.com/weinotes/qingjian/actions/workflows/ci.yml)
+[![CodeQL](https://github.com/weinotes/qingjian/actions/workflows/codeql.yml/badge.svg)](https://github.com/weinotes/qingjian/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/weinotes/qingjian/badge)](https://securityscorecards.dev/viewer/?uri=github.com/weinotes/qingjian)
+[![Release](https://img.shields.io/github/v/release/weinotes/qingjian.svg)](https://github.com/weinotes/qingjian/releases)
+[![License](https://img.shields.io/github/license/weinotes/qingjian.svg)](LICENSE)
 
 <p align="left"><img src="assets/branding/logo_horizontal_en.svg" alt="Qingjian logo" width="300"></p>
 
@@ -16,7 +22,7 @@ Qingjian is built for one very specific job: **the secretariat of a membership-b
 
 - **Content portal** — categories, announcements, articles, standalone pages, SEO-ready
 - **Membership** — online applications, review, member records, renewal lifecycle
-- **Dues** — member-type pricing, orders, bank-transfer reconciliation and renewal reminders, with online payment adapters reserved for later releases
+- **Dues** — member-type pricing, orders, bank-transfer reconciliation, configured WeChat Pay / Alipay, refunds, invoice tracking and renewal reminders
 - **Events** — publishing, registration forms, capacity and waitlist, attendee export
 - **Admin** — role-based access control, audit logs, notifications, system settings
 
@@ -24,7 +30,7 @@ Qingjian is built for one very specific job: **the secretariat of a membership-b
 
 - **Open source and self-hosted** — your data stays with your organization.
 - **Low-ops first** — one Docker Compose command, tuned for a 2C4G server.
-- **Responsive and mobile-first** — every core workflow works in mobile browsers, including WeChat's built-in browser; the same web app adapts to tablets and desktops, and an app-ready API layer is planned.
+- **Responsive and mobile-first** — every core workflow works in mobile browsers, including WeChat's built-in browser; the same web app adapts to tablets and desktops and exposes a read-only API for future clients.
 - **Upgrades never lose data** — forward-compatible migrations, automatic pre-upgrade backups.
 - **Fits the local context** — no mandatory third-party cloud services; works with ICP filing, Chinese payment channels, and offline bank-transfer workflows.
 
@@ -60,6 +66,9 @@ Qingjian is built for one very specific job: **the secretariat of a membership-b
 | [11 Upgrade, Compatibility and Extensibility](docs/11_upgrade_compatibility_and_extensibility.md) | Compatibility contract, deprecation policy, migration discipline, extension boundaries, release gates |
 | [12 Sichuan Mao Poetry Research Association Template](docs/12_sichuan_mao_poetry_template.md) | First production template, default sections/pages and pre-launch confirmation checklist |
 | [13 Security, Compliance & Privacy Guide](docs/13_security_and_privacy.md) | Accounts & secrets, personal information protection, backup/DR, compliance self-check and launch security checklist |
+| [Governance](GOVERNANCE.md) | Maintainer roles, decisions, DCO contributions, releases and security process |
+| [Support](SUPPORT.md) | Supported versions, community support channels and response targets |
+| [Third-Party Notices](THIRD_PARTY_NOTICES.md) | Production dependency licenses and required attribution |
 
 > The design documents under `docs/` are currently written in Simplified Chinese, as the primary audience is Chinese academic societies.
 
@@ -82,7 +91,7 @@ pnpm dev                          # start web (port 3000) and worker together
 - Admin console: <http://localhost:3000/login> (edit the site profile or switch organisation type under 系统设置)
 - Web only: `pnpm --filter @qingjian/web dev`
 - Worker only: `pnpm --filter @qingjian/worker dev`
-- Checks: `pnpm typecheck`, `pnpm test`, `pnpm db:check`, `pnpm security:audit`, `pnpm --filter @qingjian/web build`
+- Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm db:check`, `pnpm licenses:check`, `pnpm security:audit`, `pnpm --filter @qingjian/web build`
 
 ## Production deployment (Docker Compose)
 
@@ -104,6 +113,12 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) before opening
 ## License
 
 Licensed under the [Apache License 2.0](LICENSE).
+
+Project attribution is recorded in [NOTICE](NOTICE) and [AUTHORS](AUTHORS).
+Third-party licenses and reviewed exceptions are documented in
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md),
+[THIRD_PARTY_LICENSES.json](THIRD_PARTY_LICENSES.json), and
+[LICENSE_EXCEPTIONS.md](LICENSE_EXCEPTIONS.md).
 
 ---
 

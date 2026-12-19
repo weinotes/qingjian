@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - Adopted Contributor Covenant 2.1, aligned the security acknowledgment target to 24 hours, standardized code comments to English, and documented DCO sign-off requirements for future contributions
+- Disabled Dependabot automatic version and security update PR branches to keep the public repository main-only; vulnerability alerts remain enabled
 - Corrected README, payment documentation and architecture documentation to match the implemented v0.2 payment and worker features
 - Recorded the product decisions to skip plugin / theme ecosystems, multi-language and multi-site in `docs/01`, `docs/02`, `docs/03`, `docs/10` and `docs/11`: new features ship in official releases for users to upgrade into, the UI stays Chinese-only for now, and a single deployment serves a single organisation with committees deploying their own independent backends
 

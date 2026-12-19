@@ -436,9 +436,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/cron-parser@5.10.6",
+      "bom-ref": "pkg:npm/cron-parser@5.10.7",
       "name": "cron-parser",
-      "version": "5.10.6",
+      "version": "5.10.7",
       "licenses": [
         {
           "license": {
@@ -800,9 +800,9 @@
     },
     {
       "type": "library",
-      "bom-ref": "pkg:npm/pg-boss@12.40.0",
+      "bom-ref": "pkg:npm/pg-boss@12.42.1",
       "name": "pg-boss",
-      "version": "12.40.0",
+      "version": "12.42.1",
       "licenses": [
         {
           "license": {

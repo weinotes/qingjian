@@ -23,7 +23,8 @@ COPY packages/ui/package.json packages/ui/package.json
 RUN pnpm install --frozen-lockfile
 
 FROM base AS builder
-ENV DATABASE_URL="postgres://qingjian:qingjian@localhost:5432/qingjian" \
+ENV NODE_OPTIONS="--max-old-space-size=4096" \
+    DATABASE_URL="postgres://qingjian:qingjian@localhost:5432/qingjian" \
     BETTER_AUTH_SECRET="build-time-placeholder-secret-please-override-at-runtime" \
     BETTER_AUTH_URL="http://localhost:3000" \
     PUBLIC_BASE_URL="http://localhost:3000" \

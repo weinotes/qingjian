@@ -46,7 +46,7 @@ packages/core ──►├─ apps/mobile（Expo React Native，v0.3）
 
 ### 1. API 契约先行
 
-- 所有面向会员与公众的能力必须暴露为 REST `/api/v1`（Hono 薄层 + OpenAPI 文档），Next.js Server Actions 只用于管理后台第一方交互，**不得成为会员功能的唯一入口**。
+- 所有面向会员与公众的能力必须暴露为 REST `/api/v1`（当前由 Next Route Handlers 承载，契约见 `docs/openapi.json` 并由 CI 契约测试校验；未来可迁 Hono 薄层），Next.js Server Actions 只用于管理后台第一方交互，**不得成为会员功能的唯一入口**。
 - 路径版本化，字段只增不删；破坏性变更走 `/api/v2` 并保留兼容期。
 - 统一分页、错误码、幂等键约定；客户端携带版本号，服务端支持最低版本检查。
 - API 客户端 `packages/api_client`（由 OpenAPI 生成的类型安全 SDK）在开放 API 落地时同步建立，Web 也可复用。
@@ -75,8 +75,8 @@ packages/core ──►├─ apps/mobile（Expo React Native，v0.3）
 apps/
   web/              # Next.js
   worker/           # pg-boss
-  mobile/           # Expo（v0.3 创建）
-  miniprogram/      # Taro（v0.3 创建）
+  mobile/           # Expo（v0.3 规划，尚未创建）
+  miniprogram/      # 原生只读起步版（Taro 版本 v0.3 规划）
 packages/
   core/             # 领域模型与业务服务（服务端）
   shared/           # 跨端类型、Zod schema、常量、纯函数

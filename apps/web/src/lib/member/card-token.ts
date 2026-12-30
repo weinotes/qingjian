@@ -6,7 +6,9 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 
 function cardSecret(): string {
-  return process.env.BETTER_AUTH_SECRET ?? "qingjian-dev-insecure-secret";
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret) throw new Error("BETTER_AUTH_SECRET is required for member card tokens");
+  return secret;
 }
 
 function signature(memberId: string): string {
@@ -22,7 +24,13 @@ export function signCardToken(memberId: string): string {
 
 export function verifyCardToken(memberId: string, token: string): boolean {
   if (!memberId || !token) return false;
-  const expected = Buffer.from(signature(memberId));
+  let expectedText: string;
+  try {
+    expectedText = signature(memberId);
+  } catch {
+    return false;
+  }
+  const expected = Buffer.from(expectedText);
   const actual = Buffer.from(token);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }

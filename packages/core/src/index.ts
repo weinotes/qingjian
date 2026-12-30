@@ -21,6 +21,7 @@ export {
   or,
   sql,
 } from "drizzle-orm";
+export type { SQL } from "drizzle-orm";
 
 export * from "./db/schema";
 export * from "./db/client";

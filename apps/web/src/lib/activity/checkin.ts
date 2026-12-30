@@ -25,7 +25,9 @@ export const CHECKIN_RESULTS = [
 export type CheckinResult = (typeof CHECKIN_RESULTS)[number];
 
 function checkinSecret(): string {
-  return process.env.BETTER_AUTH_SECRET ?? "qingjian-dev-insecure-secret";
+  const secret = process.env.BETTER_AUTH_SECRET;
+  if (!secret) throw new Error("BETTER_AUTH_SECRET is required for check-in tokens");
+  return secret;
 }
 
 function signature(activityId: string, expSeconds: number): string {
@@ -50,7 +52,13 @@ export function verifyCheckinToken(activityId: string, token: string, now = Date
   if (rest.length > 0 || !expRaw || !provided) return false;
   const exp = Number(expRaw);
   if (!Number.isInteger(exp) || exp * 1000 < now) return false;
-  const expected = Buffer.from(signature(activityId, exp));
+  let expectedText: string;
+  try {
+    expectedText = signature(activityId, exp);
+  } catch {
+    return false;
+  }
+  const expected = Buffer.from(expectedText);
   const actual = Buffer.from(provided);
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }

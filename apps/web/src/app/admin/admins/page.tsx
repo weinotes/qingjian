@@ -11,6 +11,7 @@ import { AdminCreateForm } from "@/components/admin/admin-create-form";
 import {
   grantAdminRole,
   revokeAdminRole,
+  revokeUserSessionsAction,
 } from "@/lib/admin/admin-actions";
 import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/admin/roles";
 import { getDb } from "@/lib/db";
@@ -89,7 +90,11 @@ export default async function AdminAccountsPage({
       ) : null}
       {ok ? (
         <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo" role="status">
-          {ok === "granted" ? "角色已授予。" : "角色已移除。"}
+          {ok === "granted"
+            ? "角色已授予。"
+            : ok === "sessions_revoked"
+              ? "已强制该账号登出全部会话。"
+              : "角色已移除。"}
         </p>
       ) : null}
 
@@ -134,6 +139,15 @@ export default async function AdminAccountsPage({
                     </span>
                   ))}
                 </div>
+                <form action={revokeUserSessionsAction} className="mt-2">
+                  <input type="hidden" name="userId" value={admin.id} />
+                  <button
+                    type="submit"
+                    className="rounded-full border border-ink/15 px-2.5 py-1 text-xs font-medium text-ink/70 hover:bg-ink/5"
+                  >
+                    强制登出全部会话
+                  </button>
+                </form>
               </div>
             </li>
           ))}

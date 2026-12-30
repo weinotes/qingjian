@@ -30,14 +30,17 @@
 | `PUBLIC_BASE_URL` | 是 | 对外基址，用于支付回调、邮件链接 |
 | `APP_DOMAIN` | 是 | 站点域名，Caddy 自动申请证书使用 |
 | `TZ` | 否 | 默认 `Asia/Shanghai` |
-| `STORAGE_DRIVER` | 否 | 默认 `local`；预留 `s3` |
+| `STORAGE_DRIVER` | 否 | `local`（默认）或 `s3`（S3 兼容对象存储） |
+| `S3_*` | 否 | `STORAGE_DRIVER=s3` 时需要：`S3_BUCKET`、`S3_ACCESS_KEY_ID`、`S3_SECRET_ACCESS_KEY`，可选 `S3_REGION`、`S3_ENDPOINT`、`S3_FORCE_PATH_STYLE`、`S3_KEY_PREFIX` |
+| `UPDATE_CHECK_URL` | 否 | 后台「系统更新」检查最新版本的发布源，默认 GitHub Releases API |
+| `UPDATE_CHECK_DISABLED` | 否 | 设为 `true` 关闭更新检查（内网/离线部署推荐） |
 | `UPLOAD_DIR` | 否 | 本地上传目录，默认 `/data/uploads` |
 | `SMTP_*` | 否 | 邮件通道；未配置时邮件通知降级为站内通知 |
 | `SMS_*` | 否 | 短信通道（可选） |
 | `WECHAT_PAY_*` | 否 | 商户号、AppID、API v3 密钥、证书序列号、私钥 |
 | `ALIPAY_*` | 否 | AppID、应用私钥、支付宝公钥 |
-| `WECHAT_OAUTH_*` / `QQ_OAUTH_*` | 否 | 可选登录渠道 |
-| `BACKUP_CRON` / `BACKUP_RETENTION` | 否 | 默认每日一次，保留 7 天 |
+| 第三方登录 | 否 | 在后台「第三方登录」页配置并启用（加密存库），不走环境变量 |
+| `BACKUP_CRON` / `BACKUP_RETENTION` | 否 | 当前备份由运维定时任务调用 `deploy/scripts/backup.sh`，保留天数用 `BACKUP_RETENTION_DAYS` 控制（默认 7 天） |
 
 说明：敏感配置只走环境变量或密钥文件（`.env` 文件权限 600，不入代码库），数据库设置表仅保存非敏感项。
 
@@ -89,3 +92,19 @@
 - `.env` 与备份文件权限受限；备份包含个人信息需明确访问人与保留期限。
 - 管理员角色（`super_admin`、`secretary`、`finance`）建议强制开启 TOTP。
 - 定期依赖安全更新（Renovate / Dependabot），高危漏洞按补丁版本快速发布。
+
+
+## 后台更新请求与宿主机更新代理
+
+1. 后台「系统更新」页（`/admin/updates`，仅 `settings.manage` 可见）检查新版本；有可用更新时可点击「登记一键更新请求」，写入 `update_job` 表（同一时间只允许一条待执行/执行中的请求，可在执行前取消）。
+2. 宿主机安装更新代理（systemd timer 每 2 分钟运行一次）：
+   ```bash
+   sudo cp deploy/qingjian-updater.service deploy/qingjian-updater.timer /etc/systemd/system/
+   # 按实际安装目录修改 WorkingDirectory 与 ExecStart 中的 /opt/qingjian
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now qingjian-updater.timer
+   ```
+   代理由 `pnpm --filter @qingjian/core updater` 启动，原子领取一条 `pending` 请求后执行 `deploy/scripts/upgrade.sh`（备份 → 构建或拉取镜像 → 迁移 → 重启 → 健康检查），并把输出日志与成功/失败状态写回 `update_job`，后台「更新记录」可查看。
+3. 手动触发一次：`pnpm --filter @qingjian/core updater`（无待执行请求时输出 `updater_idle` 并正常退出）。
+4. 使用预构建镜像（发布流水线会推送 `ghcr.io/<repo>:<version>` 与 `:latest`）：在 `.env` 设置 `QINGJIAN_IMAGE=ghcr.io/<repo>:<version>` 后，`upgrade.sh` 改为 `docker compose pull` 而不是本地构建；未设置时保持源码构建。
+5. 安全边界：Web 进程不挂载 Docker socket，只能登记更新请求；宿主机代理才具备执行权限，执行内容固定为升级脚本。当前仍需人工确认领域制定升级版本，自动更新策略与失败自动回滚编排为后续版本。

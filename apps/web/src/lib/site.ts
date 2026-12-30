@@ -108,6 +108,44 @@ export interface DirectorySettings {
   enabled: boolean;
 }
 
+export interface OrderExpirySettings {
+  renewalMinutes: number;
+  admissionDays: number;
+  eventDays: number;
+}
+
+export const DEFAULT_ORDER_EXPIRY: OrderExpirySettings = {
+  renewalMinutes: 60,
+  admissionDays: 7,
+  eventDays: 3,
+};
+
+function clampInt(value: unknown, min: number, max: number, fallback: number): number {
+  const num = typeof value === "number" ? value : Number.parseInt(String(value ?? ""), 10);
+  return Number.isFinite(num) && num >= min && num <= max ? Math.trunc(num) : fallback;
+}
+
+/** Pending-order expiry durations (admin-configurable, read from the `order.expiry` setting). */
+export async function getOrderExpirySettings(): Promise<OrderExpirySettings> {
+  try {
+    const rows = await getDb().select().from(setting).where(eq(setting.key, "order.expiry"));
+    const stored = rows[0]?.value as Partial<OrderExpirySettings> | undefined;
+    if (!stored) return DEFAULT_ORDER_EXPIRY;
+    return {
+      renewalMinutes: clampInt(
+        stored.renewalMinutes,
+        5,
+        1440,
+        DEFAULT_ORDER_EXPIRY.renewalMinutes,
+      ),
+      admissionDays: clampInt(stored.admissionDays, 1, 90, DEFAULT_ORDER_EXPIRY.admissionDays),
+      eventDays: clampInt(stored.eventDays, 1, 90, DEFAULT_ORDER_EXPIRY.eventDays),
+    };
+  } catch {
+    return DEFAULT_ORDER_EXPIRY;
+  }
+}
+
 export interface ThemeSettings {
   preset: string;
   customCss: string;

@@ -23,6 +23,10 @@ import { getRolesForUser, getSessionUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 const targetTypes = [
   "activity",
   "activity_registration",
@@ -59,15 +63,16 @@ export async function GET(request: Request) {
   const targetType = targetTypes.includes(targetTypeParam) ? targetTypeParam : undefined;
   const from = parseCalendarDate(params.get("from") ?? undefined);
   const to = parseCalendarDate(params.get("to") ?? undefined);
+  const like = `%${escapeLike(keyword)}%`;
 
   const where = and(
     keyword
       ? or(
-          ilike(user.name, `%${keyword}%`),
-          ilike(user.email, `%${keyword}%`),
-          ilike(auditLog.action, `%${keyword}%`),
-          ilike(auditLog.targetType, `%${keyword}%`),
-          ilike(auditLog.targetId, `%${keyword}%`),
+          ilike(user.name, like),
+          ilike(user.email, like),
+          ilike(auditLog.action, like),
+          ilike(auditLog.targetType, like),
+          ilike(auditLog.targetId, like),
         )
       : undefined,
     action ? eq(auditLog.action, action) : undefined,

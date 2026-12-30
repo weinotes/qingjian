@@ -9,9 +9,13 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 
+import { eq, member, memberAttachment, sql, user as userTable } from "@qingjian/core";
+
 import { writeAudit } from "@/lib/audit";
 import { getAuth } from "@/lib/auth";
-import { requireUser } from "@/lib/session";
+import { getDb } from "@/lib/db";
+import { discardMedia } from "@/lib/media-store";
+import { getRolesForUser, requireUser } from "@/lib/session";
 
 export interface ChangePasswordState {
   error: string | null;
@@ -78,4 +82,89 @@ export async function changePasswordAction(
   });
 
   redirect("/login?password_changed=1");
+}
+
+export interface DeleteAccountState {
+  error: string | null;
+}
+
+const deleteAccountSchema = z.object({
+  password: z.string().min(1, "请输入当前密码"),
+  confirm: z.string(),
+});
+
+export async function deleteOwnAccountAction(
+  _previous: DeleteAccountState,
+  formData: FormData,
+): Promise<DeleteAccountState> {
+  const currentUser = await requireUser();
+  const parsed = deleteAccountSchema.safeParse({
+    password: field(formData, "password"),
+    confirm: field(formData, "confirm").trim(),
+  });
+  if (!parsed.success) {
+    return { error: parsed.error.issues[0]?.message ?? "输入有误" };
+  }
+  if (parsed.data.confirm !== "注销") {
+    return { error: "请输入「注销」确认操作。" };
+  }
+
+  const roles = await getRolesForUser(currentUser.id);
+  if (roles.length > 0) {
+    return {
+      error: "管理员账号不能自助注销，请先由其他管理员在「管理员与角色」中移除后台角色后再操作。",
+    };
+  }
+
+  const auth = getAuth();
+  try {
+    await auth.api.verifyPassword({
+      body: { password: parsed.data.password },
+      headers: await headers(),
+    });
+  } catch {
+    return { error: "当前密码不正确。" };
+  }
+
+  const db = getDb();
+  const attachments = await db
+    .select({ mediaId: memberAttachment.mediaId })
+    .from(memberAttachment)
+    .where(eq(memberAttachment.userId, currentUser.id));
+
+  await writeAudit({
+    actorId: currentUser.id,
+    action: "account.self_delete",
+    targetType: "user",
+    targetId: currentUser.id,
+    diff: { email: currentUser.email, attachments: attachments.length },
+  });
+
+  try {
+    await db.transaction(async (tx) => {
+      // Keep the membership archive for history but unbind it from the deleted login account.
+      await tx
+        .update(member)
+        .set({
+          userId: null,
+          email: sql`coalesce(${member.email}, ${currentUser.email})`,
+          updatedAt: new Date(),
+        })
+        .where(eq(member.userId, currentUser.id));
+      await tx.delete(userTable).where(eq(userTable.id, currentUser.id));
+    });
+  } catch (error) {
+    console.error("Self account deletion failed", currentUser.id, error);
+    return { error: "注销失败，请稍后重试。" };
+  }
+
+  await Promise.all(
+    attachments.map((item) =>
+      discardMedia(item.mediaId).catch((error) => {
+        console.error("Discard attachment media failed", item.mediaId, error);
+      }),
+    ),
+  );
+
+  redirect("/login?account_deleted=1");
 }

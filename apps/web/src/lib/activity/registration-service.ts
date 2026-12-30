@@ -37,7 +37,7 @@ export type ActivityRegistrationFailureCode =
 export type ActivityRegistrationResult =
   | {
       ok: true;
-      status: "confirmed" | "waitlisted";
+      status: "pending_payment" | "confirmed" | "waitlisted";
       formData: Record<string, string>;
       activity: typeof activity.$inferSelect;
       targetUser: { id: string; name: string; email: string };
@@ -140,7 +140,7 @@ export async function registerActivityForUser(input: {
       .where(
         and(
           eq(activityRegistration.activityId, act.id),
-          inArray(activityRegistration.status, ["confirmed", "attended"]),
+          inArray(activityRegistration.status, ["pending_payment", "confirmed", "attended"]),
         ),
       );
     const decision = decideRegistrationStatus({
@@ -151,12 +151,14 @@ export async function registerActivityForUser(input: {
     if (decision === "full") {
       return failure("full", "名额已满，且未开启候补");
     }
+    const status: "pending_payment" | "confirmed" | "waitlisted" =
+      decision === "confirmed" && act.feeAmount > 0 ? "pending_payment" : decision;
 
     try {
       if (existing) {
         await tx
           .update(activityRegistration)
-          .set({ status: decision, formData: validated.data, updatedAt: new Date() })
+          .set({ status, formData: validated.data, updatedAt: new Date() })
           .where(eq(activityRegistration.id, existing.id));
       } else {
         await tx.insert(activityRegistration).values({
@@ -164,7 +166,7 @@ export async function registerActivityForUser(input: {
           activityId: act.id,
           userId: targetUser.id,
           formData: validated.data,
-          status: decision,
+          status,
         });
       }
     } catch {
@@ -173,7 +175,7 @@ export async function registerActivityForUser(input: {
 
     return {
       ok: true,
-      status: decision,
+      status,
       formData: validated.data,
       activity: act,
       targetUser,

@@ -59,7 +59,9 @@ export default async function MemberOrdersPage({
     .where(eq(feeOrder.userId, user.id))
     .orderBy(desc(feeOrder.createdAt));
 
-  const hasPending = orders.some((o) => o.status === "pending");
+  const hasPending = orders.some(
+    (o) => o.status === "pending" && (o.purpose === "admission" || o.purpose === "renewal"),
+  );
 
   return (
     <div>
@@ -85,6 +87,11 @@ export default async function MemberOrdersPage({
       {error === "type_missing" ? (
         <p className="mt-4 rounded-xl bg-cinnabar/10 px-4 py-2.5 text-sm text-cinnabar">
           当前会员类型信息缺失，请联系秘书处。
+        </p>
+      ) : null}
+      {error === "membership_inactive" ? (
+        <p className="mt-4 rounded-xl bg-cinnabar/10 px-4 py-2.5 text-sm text-cinnabar">
+          当前会员状态为已暂停或已退会，暂不支持在线续费。如有疑问请联系秘书处。
         </p>
       ) : null}
 

@@ -12,9 +12,12 @@ import { z } from "zod";
 
 import {
   and,
+  buildOrderNo,
+  computeMembershipPeriod,
   count,
   DEFAULT_MEMBERSHIP_APPLICATION_FIELDS,
   eq,
+  feeOrder,
   getMembershipFormFields,
   isNull,
   member,
@@ -24,6 +27,7 @@ import {
   nextMemberNo,
   parseYuanToFen,
   readFormValues,
+  sql,
   user,
   validateFormData,
   validateMembershipFormFields,
@@ -36,6 +40,7 @@ import { discardMedia, storeAttachmentUpload } from "@/lib/media-store";
 import { notifyUser } from "@/lib/notify";
 import { emitWebhook } from "@/lib/webhooks";
 import { requireAdmin, requireUser } from "@/lib/session";
+import { getOrderExpirySettings } from "@/lib/site";
 
 function field(formData: FormData, key: string): string {
   const value = formData.get(key);
@@ -145,60 +150,142 @@ export async function approveApplicationAction(formData: FormData): Promise<void
     redirect("/admin/members/applications");
   }
 
-  const existingMember = await db
-    .select({ id: member.id })
-    .from(member)
-    .where(eq(member.userId, application.userId));
   const form = (application.formData ?? {}) as Record<string, string | undefined>;
   const userRows = await db
     .select({ name: user.name, email: user.email })
     .from(user)
     .where(eq(user.id, application.userId));
   const applicant = userRows[0];
+  const reviewComment = nullable(field(formData, "comment"));
+  const now = new Date();
+
   let generatedMemberNo: string | null = null;
+  let admissionOrderId: string | null = null;
+  let admissionOrderNo: string | null = null;
+  let admissionAmount = 0;
+  const expirySettings = await getOrderExpirySettings();
 
-  if (!existingMember[0]) {
-    const fallbackName = form.name ?? applicant?.name ?? "会员";
-    const existingNumbers = await db.select({ memberNo: member.memberNo }).from(member);
-    const year = Number(todayShanghai().slice(0, 4));
-    generatedMemberNo = nextMemberNo(
-      existingNumbers.map((row) => row.memberNo),
-      year,
-    );
+  const outcome = await db.transaction(async (tx) => {
+    // Serialize approvals so member numbers stay unique under concurrent reviews.
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext('membership:approve')::bigint)`);
 
-    await db.insert(member).values({
-      id: randomUUID(),
-      userId: application.userId,
-      memberNo: generatedMemberNo,
-      memberTypeId: application.memberTypeId,
-      name: fallbackName,
-      organization: nullable(form.organization),
-      title: nullable(form.title),
-      researchField: nullable(form.researchField),
-      phone: nullable(form.phone),
-      email: nullable(form.email),
-      status: "active",
-      joinedAt: todayShanghai(),
-    });
-  }
+    const claimed = await tx
+      .update(membershipApplication)
+      .set({
+        status: "approved",
+        reviewerId: session.user.id,
+        reviewedAt: now,
+        reviewComment,
+        updatedAt: now,
+      })
+      .where(
+        and(eq(membershipApplication.id, application.id), eq(membershipApplication.status, "submitted")),
+      )
+      .returning({ id: membershipApplication.id });
+    if (claimed.length === 0) return { ok: false as const };
 
-  await db
-    .update(membershipApplication)
-    .set({
-      status: "approved",
-      reviewerId: session.user.id,
-      reviewedAt: new Date(),
-      reviewComment: nullable(field(formData, "comment")),
-      updatedAt: new Date(),
-    })
-    .where(eq(membershipApplication.id, application.id));
+    const typeRows = await tx
+      .select()
+      .from(memberType)
+      .where(eq(memberType.id, application.memberTypeId));
+    const type = typeRows[0];
+    const today = todayShanghai();
+
+    const existingMember = await tx
+      .select({ id: member.id, validUntil: member.validUntil })
+      .from(member)
+      .where(eq(member.userId, application.userId));
+    let memberId = existingMember[0]?.id ?? null;
+    let currentValidUntil = existingMember[0]?.validUntil ?? null;
+
+    if (!memberId) {
+      const existingNumbers = await tx.select({ memberNo: member.memberNo }).from(member);
+      const year = Number(today.slice(0, 4));
+      generatedMemberNo = nextMemberNo(
+        existingNumbers.map((row) => row.memberNo),
+        year,
+      );
+      memberId = randomUUID();
+      const freePeriod =
+        type && type.feeAmount <= 0
+          ? computeMembershipPeriod({
+              currentValidUntil: null,
+              today,
+              durationMonths: type.durationMonths,
+            })
+          : null;
+      await tx.insert(member).values({
+        id: memberId,
+        userId: application.userId,
+        memberNo: generatedMemberNo,
+        memberTypeId: application.memberTypeId,
+        name: form.name ?? applicant?.name ?? "会员",
+        organization: nullable(form.organization),
+        title: nullable(form.title),
+        researchField: nullable(form.researchField),
+        phone: nullable(form.phone),
+        email: nullable(form.email),
+        status: "active",
+        validFrom: freePeriod?.periodStart ?? null,
+        validUntil: freePeriod?.periodEnd ?? null,
+        joinedAt: today,
+      });
+      currentValidUntil = freePeriod?.periodEnd ?? null;
+    }
+
+    if (type && type.feeAmount > 0) {
+      const pending = await tx
+        .select({ id: feeOrder.id })
+        .from(feeOrder)
+        .where(
+          and(
+            eq(feeOrder.memberId, memberId),
+            eq(feeOrder.purpose, "admission"),
+            eq(feeOrder.status, "pending"),
+          ),
+        );
+      if (!pending[0]) {
+        const period = computeMembershipPeriod({
+          currentValidUntil,
+          today,
+          durationMonths: type.durationMonths,
+        });
+        admissionOrderId = randomUUID();
+        admissionOrderNo = buildOrderNo(today, admissionOrderId);
+        admissionAmount = type.feeAmount;
+        await tx.insert(feeOrder).values({
+          id: admissionOrderId,
+          orderNo: admissionOrderNo,
+          memberId,
+          userId: application.userId,
+          memberTypeId: type.id,
+          purpose: "admission",
+          periodStart: period.periodStart,
+          periodEnd: period.periodEnd,
+          amount: type.feeAmount,
+          currency: "CNY",
+          status: "pending",
+          expiresAt: new Date(Date.now() + expirySettings.admissionDays * 24 * 60 * 60 * 1000),
+          createdBy: session.user.id,
+        });
+      }
+    }
+
+    return { ok: true as const };
+  });
+
+  if (!outcome.ok) redirect("/admin/members/applications");
 
   await writeAudit({
     actorId: session.user.id,
     action: "membership.approve",
     targetType: "membership_application",
     targetId: application.id,
-    diff: { userId: application.userId, memberTypeId: application.memberTypeId },
+    diff: {
+      userId: application.userId,
+      memberTypeId: application.memberTypeId,
+      admissionOrderNo,
+    },
   });
 
   await notifyUser({
@@ -206,8 +293,10 @@ export async function approveApplicationAction(formData: FormData): Promise<void
     email: nullable(form.email) ?? applicant?.email ?? null,
     type: "membership.approved",
     title: "入会申请已通过",
-    body: `恭喜！您的入会申请已通过审核${generatedMemberNo ? `，会员编号：${generatedMemberNo}` : ""}。请前往会员中心查看会员档案并办理会费缴纳。`,
-    link: "/member",
+    body: admissionOrderNo
+      ? `恭喜！您的入会申请已通过审核${generatedMemberNo ? `，会员编号：${generatedMemberNo}` : ""}。请前往会员中心缴纳会费 ¥${(admissionAmount / 100).toFixed(2)}，缴费确认后会员权益生效。`
+      : `恭喜！您的入会申请已通过审核${generatedMemberNo ? `，会员编号：${generatedMemberNo}` : ""}。请前往会员中心查看会员档案。`,
+    link: admissionOrderId ? `/member/orders/${admissionOrderId}` : "/member",
   });
   await emitWebhook("member.approved", {
     userId: application.userId,
@@ -218,6 +307,7 @@ export async function approveApplicationAction(formData: FormData): Promise<void
   revalidatePath("/admin/members/applications");
   revalidatePath("/admin/members");
   revalidatePath("/member");
+  revalidatePath("/member/orders");
   redirect("/admin/members/applications");
 }
 

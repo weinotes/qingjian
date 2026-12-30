@@ -15,6 +15,7 @@ import {
   computeMembershipPeriod,
   eq,
   feeOrder,
+  inArray,
   member,
   memberType,
   payment,
@@ -25,6 +26,7 @@ import { getDb } from "@/lib/db";
 import { storeImageUpload } from "@/lib/media-store";
 import { confirmOfflinePayment } from "@/lib/payments/offline";
 import { requireAdmin, requireUser } from "@/lib/session";
+import { getOrderExpirySettings } from "@/lib/site";
 
 function todayShanghai(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
@@ -42,6 +44,9 @@ export async function createRenewalOrderAction(): Promise<void> {
   const memberRows = await db.select().from(member).where(eq(member.userId, user.id));
   const record = memberRows[0];
   if (!record) redirect("/member");
+  if (record.status === "suspended" || record.status === "resigned") {
+    redirect("/member/orders?error=membership_inactive");
+  }
 
   const pendingRows = await db
     .select({ id: feeOrder.id })
@@ -49,7 +54,7 @@ export async function createRenewalOrderAction(): Promise<void> {
     .where(
       and(
         eq(feeOrder.memberId, record.id),
-        eq(feeOrder.purpose, "renewal"),
+        inArray(feeOrder.purpose, ["admission", "renewal"]),
         eq(feeOrder.status, "pending"),
       ),
     );
@@ -65,6 +70,7 @@ export async function createRenewalOrderAction(): Promise<void> {
   if (!type) redirect("/member/orders?error=type_missing");
 
   const today = todayShanghai();
+  const purpose = record.validUntil ? "renewal" : "admission";
   const period = computeMembershipPeriod({
     currentValidUntil: record.validUntil,
     today,
@@ -72,7 +78,13 @@ export async function createRenewalOrderAction(): Promise<void> {
   });
   const orderId = randomUUID();
   const orderNo = buildOrderNo(today, orderId);
-  const expiresAt = new Date(Date.now() + 60 * 60 * 1000);
+  const expirySettings = await getOrderExpirySettings();
+  const expiresAt = new Date(
+    Date.now() +
+      (purpose === "admission"
+        ? expirySettings.admissionDays * 24 * 60 * 60 * 1000
+        : expirySettings.renewalMinutes * 60 * 1000),
+  );
 
   await db.insert(feeOrder).values({
     id: orderId,
@@ -80,7 +92,7 @@ export async function createRenewalOrderAction(): Promise<void> {
     memberId: record.id,
     userId: user.id,
     memberTypeId: record.memberTypeId,
-    purpose: "renewal",
+    purpose,
     periodStart: period.periodStart,
     periodEnd: period.periodEnd,
     amount: type.feeAmount,
@@ -95,7 +107,7 @@ export async function createRenewalOrderAction(): Promise<void> {
     action: "fee_order.create",
     targetType: "fee_order",
     targetId: orderId,
-    diff: { orderNo, amount: type.feeAmount, periodEnd: period.periodEnd },
+    diff: { orderNo, purpose, amount: type.feeAmount, periodEnd: period.periodEnd },
   });
 
   revalidatePath("/member/orders");

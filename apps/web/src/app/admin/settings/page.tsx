@@ -12,6 +12,7 @@ import { requireAdmin } from "@/lib/session";
 import {
   getBankTransferSettings,
   getDirectorySettings,
+  getOrderExpirySettings,
   getThemeSettings,
   getOrgPresetOptions,
   getSeoSettings,
@@ -24,12 +25,13 @@ export const metadata: Metadata = { title: "系统设置 · 青简管理后台" 
 
 export default async function AdminSettingsPage() {
   await requireAdmin("settings.manage");
-  const [site, seo, bankTransfer, directory, theme] = await Promise.all([
+  const [site, seo, bankTransfer, directory, theme, orderExpiry] = await Promise.all([
     getSiteConfig(),
     getSeoSettings(),
     getBankTransferSettings(),
     getDirectorySettings(),
     getThemeSettings(),
+    getOrderExpirySettings(),
   ]);
   const presets = getOrgPresetOptions();
   const smtpConfigured = Boolean(process.env.SMTP_HOST?.trim());
@@ -49,6 +51,7 @@ export default async function AdminSettingsPage() {
           site={site}
           seo={seo}
           bankTransfer={bankTransfer}
+          orderExpiry={orderExpiry}
           presets={presets}
           smtpConfigured={smtpConfigured}
           directoryEnabled={directory.enabled}

@@ -67,6 +67,7 @@ export default async function AdminMediaPage() {
                       alt={item.filename}
                       className="h-full w-full object-cover"
                       loading="lazy"
+                      decoding="async"
                     />
                   </div>
                   <div className="space-y-2 p-4">

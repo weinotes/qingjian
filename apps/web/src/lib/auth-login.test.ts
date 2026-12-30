@@ -25,6 +25,7 @@ describe("buildLoginRequest", () => {
   it("accepts only same-origin next paths", () => {
     expect(safeNextPath("/admin/orders")).toBe("/admin/orders");
     expect(safeNextPath("//evil.example")).toBeNull();
+    expect(safeNextPath("/\\evil.example")).toBeNull();
     expect(safeNextPath("https://evil.example")).toBeNull();
     expect(safeNextPath("/member\r\nLocation: https://evil.example")).toBeNull();
   });

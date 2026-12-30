@@ -26,6 +26,10 @@ export function buildLoginRequest(account: string, password: string): LoginReque
 export function safeNextPath(value: string | undefined | null): string | null {
   const next = value?.trim();
   if (!next || !next.startsWith("/") || next.startsWith("//")) return null;
-  if (next.includes("\r") || next.includes("\n")) return null;
+  if (next.includes("\\")) return null;
+  for (let index = 0; index < next.length; index += 1) {
+    const code = next.charCodeAt(index);
+    if (code < 0x20 || code === 0x7f) return null;
+  }
   return next;
 }

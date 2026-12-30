@@ -45,7 +45,7 @@ export async function registerActivity(
 
   const { activity: act, status: decision, formData: formDataSnapshot } = result;
   const feeOrder =
-    decision === "confirmed"
+    decision !== "waitlisted"
       ? await ensureActivityFeeOrder({
           activityId: act.id,
           title: act.title,
@@ -72,17 +72,17 @@ export async function registerActivity(
     email: result.targetUser.email,
     type: "activity.registration",
     title:
-      decision === "confirmed"
-        ? feeOrder
+      decision === "waitlisted"
+        ? "活动已进入候补名单"
+        : feeOrder
           ? "活动报名已提交，请完成缴费"
-          : "活动报名成功"
-        : "活动已进入候补名单",
+          : "活动报名成功",
     body:
-      decision === "confirmed"
-        ? feeOrder
+      decision === "waitlisted"
+        ? `「${act.title}」名额已满，您已进入候补名单，如有名额空出将按报名顺序递补。`
+        : feeOrder
           ? `您已报名「${act.title}」，需要缴纳报名费 ¥${(feeOrder.amount / 100).toFixed(2)}。请前往会员中心完成缴费，缴费确认后名额方为保留。`
-          : `您已成功报名「${act.title}」。请留意活动时间与地点安排。`
-        : `「${act.title}」名额已满，您已进入候补名单，如有名额空出将按报名顺序递补。`,
+          : `您已成功报名「${act.title}」。请留意活动时间与地点安排。`,
     link: feeOrder ? `/member/orders/${feeOrder.id}` : `/activities/${act.slug}`,
   });
   await emitWebhook("activity.registration", {

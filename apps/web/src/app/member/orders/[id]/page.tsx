@@ -13,6 +13,7 @@ import { desc, eq, feeOrder, getOrgPreset, media, memberType, payment } from "@q
 
 import { submitBankTransferAction } from "@/lib/member/order-actions";
 import { startAlipayPaymentAction, startWechatNativePaymentAction } from "@/lib/member/payment-actions";
+import { CopyButton } from "@/components/copy-button";
 import { getOnlinePaymentAvailability } from "@/lib/payments/channels";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -105,7 +106,10 @@ export default async function MemberOrderDetailPage({
         <dl className="grid gap-4 text-sm sm:grid-cols-2">
           <div>
             <dt className="text-ink/55">订单号</dt>
-            <dd className="mt-0.5 font-semibold">{order.orderNo}</dd>
+            <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-semibold">
+              {order.orderNo}
+              <CopyButton value={order.orderNo} label="复制订单号" />
+            </dd>
           </div>
           <div>
             <dt className="text-ink/55">金额</dt>
@@ -248,6 +252,19 @@ export default async function MemberOrderDetailPage({
                 <dd className="inline font-medium">请务必填写订单号 {order.orderNo}</dd>
               </div>
             </dl>
+            <div className="mt-3">
+              <CopyButton
+                value={[
+                  `收款户名：${accountName}`,
+                  bankName ? `开户行：${bankName}` : "",
+                  accountNo ? `账号：${accountNo}` : "",
+                  `转账备注：订单号 ${order.orderNo}`,
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
+                label="一键复制收款信息"
+              />
+            </div>
 
             {transfer ? (
               <div className="mt-4 rounded-xl bg-bamboo/10 px-4 py-3 text-sm text-bamboo">

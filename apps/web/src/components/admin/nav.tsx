@@ -12,7 +12,9 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Capability } from "@qingjian/core";
 import { BrandMark } from "@qingjian/ui";
 
+import { WechatBrowserNotice } from "@/components/wechat-browser-notice";
 import { logout } from "@/lib/auth-actions";
+import { APP_VERSION } from "@/lib/version";
 
 interface NavItem {
   href: string;
@@ -63,7 +65,9 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/admin/notifications", label: "通知模板", capability: "notifications.send" },
       { href: "/admin/audit", label: "操作日志", capability: "audit.view" },
       { href: "/admin/admins", label: "管理员", capability: "admins.manage" },
+      { href: "/admin/oauth", label: "第三方登录", capability: "settings.manage" },
       { href: "/admin/settings", label: "系统设置", capability: "settings.manage" },
+      { href: "/admin/updates", label: "系统更新", capability: "settings.manage" },
       { href: "/admin/backup", label: "数据备份", capability: "settings.manage" },
       { href: "/admin/api", label: "开放 API", capability: "settings.manage" },
       { href: "/admin/webhooks", label: "Webhook", capability: "settings.manage" },
@@ -180,7 +184,7 @@ export function AdminShell({
             <NavList allowedCapabilities={allowedCapabilities} pathname={pathname} />
           </div>
           <p className="border-t border-ink/10 px-4 py-3 text-[11px] text-ink/40">
-            青简 · 开源学术团体 CMS
+            青简 · 开源学术团体 CMS · v{APP_VERSION}
           </p>
         </div>
       </aside>
@@ -270,6 +274,7 @@ export function AdminShell({
             </div>
           </div>
         </header>
+        <WechatBrowserNotice />
         <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8">
           {children}
         </main>

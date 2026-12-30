@@ -326,18 +326,20 @@ export default async function MemberHomePage({
                   className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                     reg.status === "confirmed" || reg.status === "attended"
                       ? "bg-bamboo/15 text-bamboo"
-                      : reg.status === "waitlisted"
+                      : reg.status === "pending_payment" || reg.status === "waitlisted"
                         ? "bg-cinnabar/15 text-cinnabar"
                         : "bg-ink/10 text-ink/55"
                   }`}
                 >
-                  {reg.status === "confirmed"
-                    ? "已报名"
-                    : reg.status === "waitlisted"
-                      ? "候补中"
-                      : reg.status === "attended"
-                        ? "已签到"
-                        : "已取消"}
+                  {reg.status === "pending_payment"
+                    ? "待缴费"
+                    : reg.status === "confirmed"
+                      ? "已报名"
+                      : reg.status === "waitlisted"
+                        ? "候补中"
+                        : reg.status === "attended"
+                          ? "已签到"
+                          : "已取消"}
                 </span>
               </li>
             ))}

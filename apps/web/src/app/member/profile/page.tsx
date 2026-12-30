@@ -9,6 +9,7 @@ import { redirect } from "next/navigation";
 import { desc, eq, media, member, memberAttachment, memberType } from "@qingjian/core";
 
 import { ProfileForm } from "@/components/member/profile-form";
+import { DeleteAccountForm } from "@/components/account/delete-account-form";
 import { getDb } from "@/lib/db";
 import { deleteOwnAttachmentAction, uploadOwnAttachmentAction } from "@/lib/member/actions";
 import { requireUser } from "@/lib/session";
@@ -156,6 +157,17 @@ export default async function MemberProfilePage({
             </button>
           </div>
         </form>
+      </section>
+
+      <section className="mt-6 rounded-2xl border border-cinnabar/20 bg-cinnabar/5 p-6">
+        <h2 className="font-serif-cn text-lg font-bold text-cinnabar">注销账号</h2>
+        <p className="mt-1 text-xs leading-relaxed text-ink/60">
+          注销后将永久删除登录账号、入会申请记录、站内通知、活动报名与征文投稿记录及已上传的证明材料；会员档案会被保留并解除账号绑定，供秘书处历史留存。
+          管理员账号需先移除后台角色。此操作不可恢复，请谨慎操作。
+        </p>
+        <div className="mt-4">
+          <DeleteAccountForm />
+        </div>
       </section>
     </div>
   );

@@ -4,7 +4,7 @@
 name: qingjian
 
 x-app: &app
-  image: qingjian-app:latest
+  image: ${QINGJIAN_IMAGE:-qingjian-app:latest}
   build:
     context: .
   env_file:

@@ -6,6 +6,7 @@
 import {
   activity,
   activityRegistration,
+  can,
   eq,
   getActivityRegistrationFields,
   serializeCsv,
@@ -24,7 +25,7 @@ export async function GET(
   const sessionUser = await getSessionUser();
   if (!sessionUser) return new Response("Unauthorized", { status: 401 });
   const roles = await getRolesForUser(sessionUser.id);
-  if (!roles.some((role) => role === "super_admin" || role === "secretary")) {
+  if (!can(roles, "activities.manage")) {
     return new Response("Forbidden", { status: 403 });
   }
 
@@ -41,6 +42,7 @@ export async function GET(
     .where(eq(activityRegistration.activityId, id));
 
   const statusLabels: Record<string, string> = {
+    pending_payment: "待缴费",
     confirmed: "已确认",
     waitlisted: "候补",
     cancelled: "已取消",

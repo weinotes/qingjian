@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   checkinUrl,
@@ -13,6 +13,17 @@ import {
 } from "./checkin";
 
 describe("activity check-in tokens", () => {
+  const originalSecret = process.env.BETTER_AUTH_SECRET;
+
+  beforeEach(() => {
+    process.env.BETTER_AUTH_SECRET = "test-checkin-secret-0000000000000000000000";
+  });
+
+  afterEach(() => {
+    if (originalSecret === undefined) delete process.env.BETTER_AUTH_SECRET;
+    else process.env.BETTER_AUTH_SECRET = originalSecret;
+  });
+
   it("signs and verifies per-activity tokens", () => {
     const token = signCheckinToken("activity-a");
     expect(token).toMatch(/^\d+\.[A-Za-z0-9_-]{32}$/);
@@ -20,6 +31,13 @@ describe("activity check-in tokens", () => {
     expect(verifyCheckinToken("activity-b", token)).toBe(false);
     expect(verifyCheckinToken("activity-a", "tampered")).toBe(false);
     expect(verifyCheckinToken("activity-a", "")).toBe(false);
+  });
+
+  it("fails closed when the signing secret is missing", () => {
+    const token = signCheckinToken("activity-a");
+    delete process.env.BETTER_AUTH_SECRET;
+    expect(() => signCheckinToken("activity-a")).toThrow();
+    expect(verifyCheckinToken("activity-a", token)).toBe(false);
   });
 
   it("rejects expired tokens", () => {

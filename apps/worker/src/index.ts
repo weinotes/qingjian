@@ -13,13 +13,16 @@ import {
   activityRegistration,
   addDays,
   and,
+  asc,
   applyNotificationTemplate,
   auditLog,
+  buildOrderNo,
   createDb,
   decideReconcileAction,
   deliverWebhookEvent,
   eq,
   feeOrder,
+  gt,
   gte,
   inArray,
   isNotNull,
@@ -28,6 +31,7 @@ import {
   member,
   notification,
   notificationTemplate,
+  or,
   payment,
   paymentReconcileRun,
   queryAlipayTrade,
@@ -40,8 +44,10 @@ import {
   sendSmsIfConfigured,
   selectActivitiesStartingOn,
   setting,
+  sql,
   user,
   type ReconcileChannelState,
+  type SQL,
 } from "@qingjian/core";
 
 interface QueueDefinition {
@@ -76,12 +82,54 @@ const QUEUES = [
     cron: "0 8 * * *",
     description: "Remind confirmed attendees one day before activity start",
   },
+  {
+    name: "activities.finish",
+    cron: "*/30 * * * *",
+    description: "Mark published activities past end_at as finished",
+  },
 ] as const satisfies readonly QueueDefinition[];
 
 type QueueName = (typeof QUEUES)[number]["name"];
 
 function todayShanghai(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
+}
+
+async function loadPendingOnlinePayments(
+  db: ReturnType<typeof createDb>["db"],
+  since: Date,
+  cursor: { createdAt: Date; id: string } | null,
+  limit: number,
+) {
+  const cursorCondition: SQL | undefined = cursor
+    ? or(
+        gt(payment.createdAt, cursor.createdAt),
+        and(eq(payment.createdAt, cursor.createdAt), gt(payment.id, cursor.id)),
+      )
+    : undefined;
+  return db
+    .select({
+      payment,
+      orderNo: feeOrder.orderNo,
+      orderAmount: feeOrder.amount,
+      orderStatus: feeOrder.status,
+      orderUserId: feeOrder.userId,
+      orderMemberId: feeOrder.memberId,
+      periodStart: feeOrder.periodStart,
+      periodEnd: feeOrder.periodEnd,
+    })
+    .from(payment)
+    .innerJoin(feeOrder, eq(payment.orderId, feeOrder.id))
+    .where(
+      and(
+        eq(payment.status, "created"),
+        inArray(payment.channel, ["wechat", "alipay"]),
+        gte(payment.createdAt, since),
+        cursorCondition,
+      ),
+    )
+    .orderBy(asc(payment.createdAt), asc(payment.id))
+    .limit(limit);
 }
 
 async function main() {
@@ -109,6 +157,14 @@ async function main() {
   const handlers: Record<QueueName, () => Promise<Record<string, unknown>>> = {
     "orders.expire": async () => {
       const now = new Date();
+      const expiryRows = await db.select().from(setting).where(eq(setting.key, "order.expiry"));
+      const rawEventDays = Number(
+        (expiryRows[0]?.value as { eventDays?: unknown } | undefined)?.eventDays,
+      );
+      const eventDays =
+        Number.isFinite(rawEventDays) && rawEventDays >= 1 && rawEventDays <= 90
+          ? Math.trunc(rawEventDays)
+          : 3;
       const rows = await db
         .update(feeOrder)
         .set({ status: "closed", updatedAt: now })
@@ -119,8 +175,133 @@ async function main() {
             lt(feeOrder.expiresAt, now),
           ),
         )
-        .returning({ id: feeOrder.id });
-      return { closedOrders: rows.length };
+        .returning({
+          id: feeOrder.id,
+          purpose: feeOrder.purpose,
+          activityId: feeOrder.activityId,
+          userId: feeOrder.userId,
+        });
+
+      let registrationsCancelled = 0;
+      let waitlistedPromoted = 0;
+      for (const order of rows) {
+        if (order.purpose !== "event" || !order.activityId) continue;
+        const activityId = order.activityId;
+        try {
+          const outcome = await db.transaction(async (tx) => {
+            await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${activityId})::bigint)`);
+            const actRows = await tx
+              .select({
+                id: activity.id,
+                title: activity.title,
+                feeAmount: activity.feeAmount,
+              })
+              .from(activity)
+              .where(eq(activity.id, activityId));
+            const act = actRows[0];
+            if (!act) return { cancelled: false, promoted: false };
+
+            const regRows = await tx
+              .select({ id: activityRegistration.id, status: activityRegistration.status })
+              .from(activityRegistration)
+              .where(
+                and(
+                  eq(activityRegistration.activityId, activityId),
+                  eq(activityRegistration.userId, order.userId),
+                ),
+              );
+            const reg = regRows[0];
+            if (!reg || reg.status !== "pending_payment") {
+              return { cancelled: false, promoted: false };
+            }
+
+            const now = new Date();
+            await tx
+              .update(activityRegistration)
+              .set({ status: "cancelled", updatedAt: now })
+              .where(eq(activityRegistration.id, reg.id));
+
+            const waitlist = await tx
+              .select({ id: activityRegistration.id, userId: activityRegistration.userId })
+              .from(activityRegistration)
+              .where(
+                and(
+                  eq(activityRegistration.activityId, activityId),
+                  eq(activityRegistration.status, "waitlisted"),
+                ),
+              )
+              .orderBy(asc(activityRegistration.createdAt), asc(activityRegistration.id))
+              .limit(1);
+            const next = waitlist[0];
+            if (!next) return { cancelled: true, promoted: false };
+
+            await tx
+              .update(activityRegistration)
+              .set({
+                status: act.feeAmount > 0 ? "pending_payment" : "confirmed",
+                updatedAt: now,
+              })
+              .where(eq(activityRegistration.id, next.id));
+
+            if (act.feeAmount > 0) {
+              const existingOrder = await tx
+                .select({ id: feeOrder.id })
+                .from(feeOrder)
+                .where(
+                  and(
+                    eq(feeOrder.userId, next.userId),
+                    eq(feeOrder.activityId, activityId),
+                    eq(feeOrder.purpose, "event"),
+                    eq(feeOrder.status, "pending"),
+                  ),
+                );
+              if (!existingOrder[0]) {
+                const today = todayShanghai();
+                const orderId = randomUUID();
+                await tx.insert(feeOrder).values({
+                  id: orderId,
+                  orderNo: buildOrderNo(today, randomUUID().replace(/-/g, "")),
+                  userId: next.userId,
+                  memberId: null,
+                  activityId,
+                  memberTypeId: null,
+                  purpose: "event",
+                  amount: act.feeAmount,
+                  currency: "CNY",
+                  status: "pending",
+                  expiresAt: new Date(Date.now() + eventDays * 24 * 60 * 60 * 1000),
+                  remark: `活动报名：${act.title}`,
+                });
+              }
+            }
+
+            await tx.insert(notification).values({
+              id: randomUUID(),
+              userId: next.userId,
+              type: "activity.registration",
+              title: "活动候补已转为正式报名",
+              body:
+                act.feeAmount > 0
+                  ? `「${act.title}」已有名额空出，您已从候补名单转为正式报名，需缴纳报名费 ¥${(act.feeAmount / 100).toFixed(2)}，请前往会员中心完成缴费，缴费确认后名额方为保留。`
+                  : `「${act.title}」已有名额空出，您已从候补名单转为正式报名。`,
+              link: act.feeAmount > 0 ? "/member/orders" : null,
+            });
+            return { cancelled: true, promoted: true };
+          });
+          if (outcome.cancelled) registrationsCancelled++;
+          if (outcome.promoted) waitlistedPromoted++;
+        } catch (error) {
+          console.error(
+            JSON.stringify({
+              event: "expired_order_registration_release_failed",
+              orderId: order.id,
+              message: String(error),
+            }),
+          );
+        }
+      }
+
+      return { closedOrders: rows.length, registrationsCancelled, waitlistedPromoted };
     },
     "membership.expire": async () => {
       const today = todayShanghai();
@@ -285,27 +466,13 @@ async function main() {
           errorNote = "未配置微信支付或支付宝，跳过对账";
         } else {
           const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
-          const rows = await db
-            .select({
-              payment,
-              orderNo: feeOrder.orderNo,
-              orderAmount: feeOrder.amount,
-              orderStatus: feeOrder.status,
-              orderUserId: feeOrder.userId,
-              orderMemberId: feeOrder.memberId,
-              periodStart: feeOrder.periodStart,
-              periodEnd: feeOrder.periodEnd,
-            })
-            .from(payment)
-            .innerJoin(feeOrder, eq(payment.orderId, feeOrder.id))
-            .where(
-              and(
-                eq(payment.status, "created"),
-                inArray(payment.channel, ["wechat", "alipay"]),
-                gte(payment.createdAt, since),
-              ),
-            )
-            .limit(100);
+          const MAX_RECONCILE_ROWS = 1000;
+          const BATCH_SIZE = 100;
+          let cursor: { createdAt: Date; id: string } | null = null;
+          let processed = 0;
+          while (processed < MAX_RECONCILE_ROWS) {
+            const rows = await loadPendingOnlinePayments(db, since, cursor, BATCH_SIZE);
+            if (rows.length === 0) break;
 
           for (const row of rows) {
             const channel = row.payment.channel === "alipay" ? "alipay" : "wechat";
@@ -452,6 +619,12 @@ async function main() {
               });
             }
           }
+
+            processed += rows.length;
+            const last = rows[rows.length - 1];
+            if (!last || rows.length < BATCH_SIZE) break;
+            cursor = { createdAt: last.payment.createdAt, id: last.payment.id };
+          }
         }
       } catch (error) {
         errorNote = error instanceof Error ? error.message : "reconcile failed";
@@ -565,6 +738,21 @@ async function main() {
       }
 
       return { activities: tomorrowActs.length, sent, skipped };
+    },
+    "activities.finish": async () => {
+      const now = new Date();
+      const rows = await db
+        .update(activity)
+        .set({ status: "finished", updatedAt: now })
+        .where(
+          and(
+            inArray(activity.status, ["published", "registration_closed"]),
+            isNotNull(activity.endAt),
+            lt(activity.endAt, now),
+          ),
+        )
+        .returning({ id: activity.id });
+      return { finishedActivities: rows.length };
     },
   };
 

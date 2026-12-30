@@ -18,6 +18,10 @@ const statusLabels: Record<string, string> = {
   resigned: "已退会",
 };
 
+function escapeLike(value: string): string {
+  return value.replace(/[\\%_]/g, "\\$&");
+}
+
 export async function GET(request: Request) {
   const sessionUser = await getSessionUser();
   if (!sessionUser) return new Response("Unauthorized", { status: 401 });
@@ -27,6 +31,7 @@ export async function GET(request: Request) {
   }
 
   const keyword = (new URL(request.url).searchParams.get("q") ?? "").trim();
+  const like = `%${escapeLike(keyword)}%`;
   const baseQuery = getDb()
     .select({
       memberNo: member.memberNo,
@@ -53,11 +58,11 @@ export async function GET(request: Request) {
     ? await baseQuery
         .where(
           or(
-            ilike(member.name, `%${keyword}%`),
-            ilike(member.organization, `%${keyword}%`),
-            ilike(member.memberNo, `%${keyword}%`),
-            ilike(member.email, `%${keyword}%`),
-            ilike(member.phone, `%${keyword}%`),
+            ilike(member.name, like),
+            ilike(member.organization, like),
+            ilike(member.memberNo, like),
+            ilike(member.email, like),
+            ilike(member.phone, like),
           ),
         )
         .orderBy(desc(member.createdAt))

@@ -3,12 +3,12 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import { getAuth } from "@/lib/auth";
+import { getAuthWithOAuth } from "@/lib/auth";
 
 export async function GET(request: Request) {
-  return getAuth().handler(request);
+  return (await getAuthWithOAuth()).handler(request);
 }
 
 export async function POST(request: Request) {
-  return getAuth().handler(request);
+  return (await getAuthWithOAuth()).handler(request);
 }

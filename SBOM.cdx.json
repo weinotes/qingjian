@@ -20,6 +20,240 @@
   "components": [
     {
       "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fchecksums@3.1003.1",
+      "name": "@aws-sdk/checksums",
+      "version": "3.1003.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fclient-s3@3.1198.0",
+      "name": "@aws-sdk/client-s3",
+      "version": "3.1198.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcore@3.982.3",
+      "name": "@aws-sdk/core",
+      "version": "3.982.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcredential-provider-env@3.972.92",
+      "name": "@aws-sdk/credential-provider-env",
+      "version": "3.972.92",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcredential-provider-http@3.973.3",
+      "name": "@aws-sdk/credential-provider-http",
+      "version": "3.973.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcredential-provider-ini@3.974.3",
+      "name": "@aws-sdk/credential-provider-ini",
+      "version": "3.974.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcredential-provider-login@3.973.3",
+      "name": "@aws-sdk/credential-provider-login",
+      "version": "3.973.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcredential-provider-node@3.973.3",
+      "name": "@aws-sdk/credential-provider-node",
+      "version": "3.973.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcredential-provider-process@3.972.92",
+      "name": "@aws-sdk/credential-provider-process",
+      "version": "3.972.92",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcredential-provider-sso@3.974.3",
+      "name": "@aws-sdk/credential-provider-sso",
+      "version": "3.974.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fcredential-provider-web-identity@3.973.3",
+      "name": "@aws-sdk/credential-provider-web-identity",
+      "version": "3.973.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fmiddleware-sdk-s3@3.972.100",
+      "name": "@aws-sdk/middleware-sdk-s3",
+      "version": "3.972.100",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fnested-clients@3.998.11",
+      "name": "@aws-sdk/nested-clients",
+      "version": "3.998.11",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fsignature-v4-multi-region@3.996.54",
+      "name": "@aws-sdk/signature-v4-multi-region",
+      "version": "3.996.54",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Ftoken-providers@3.1198.0",
+      "name": "@aws-sdk/token-providers",
+      "version": "3.1198.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Ftypes@3.975.3",
+      "name": "@aws-sdk/types",
+      "version": "3.975.3",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws-sdk%2Fxml-builder@3.972.46",
+      "name": "@aws-sdk/xml-builder",
+      "version": "3.972.46",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40aws%2Flambda-invoke-store@0.3.0",
+      "name": "@aws/lambda-invoke-store",
+      "version": "0.3.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/%40better-auth%2Fcore@1.7.30",
       "name": "@better-auth/core",
       "version": "1.7.30",
@@ -254,6 +488,84 @@
     },
     {
       "type": "library",
+      "bom-ref": "pkg:npm/%40smithy%2Fcore@3.44.0",
+      "name": "@smithy/core",
+      "version": "3.44.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40smithy%2Fcredential-provider-imds@4.6.0",
+      "name": "@smithy/credential-provider-imds",
+      "version": "4.6.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40smithy%2Ffetch-http-handler@5.8.1",
+      "name": "@smithy/fetch-http-handler",
+      "version": "5.8.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40smithy%2Fnode-http-handler@4.14.2",
+      "name": "@smithy/node-http-handler",
+      "version": "4.14.2",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40smithy%2Fsignature-v4@5.8.0",
+      "name": "@smithy/signature-v4",
+      "version": "5.8.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/%40smithy%2Ftypes@4.22.0",
+      "name": "@smithy/types",
+      "version": "4.22.0",
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
       "bom-ref": "pkg:npm/%40standard-schema%2Fspec@1.1.0",
       "name": "@standard-schema/spec",
       "version": "1.1.0",
@@ -335,6 +647,19 @@
       "bom-ref": "pkg:npm/better-call@1.4.6",
       "name": "better-call",
       "version": "1.4.6",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/bowser@2.15.1",
+      "name": "bowser",
+      "version": "2.15.1",
       "licenses": [
         {
           "license": {
@@ -1301,6 +1626,19 @@
         {
           "license": {
             "id": "Apache-2.0"
+          }
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:npm/tslib@2.9.1",
+      "name": "tslib",
+      "version": "2.9.1",
+      "licenses": [
+        {
+          "license": {
+            "id": "0BSD"
           }
         }
       ]

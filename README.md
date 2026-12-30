@@ -12,7 +12,7 @@
 
 Qingjian (青简, pronounced roughly "ching-jyen") is an open-source, self-hosted CMS for academic societies, associations, and research institutes — content, membership, dues, and event registration in one place.
 
-> Status: v0.2 operations enhancements (2026-12-19). The content portal, membership, dues (bank-transfer reconciliation plus WeChat Pay and Alipay), event registration and check-in, call for papers, elections, Open API / Webhooks and a read-only WeChat mini program starter are implemented. The upgrade test matrix, the Taro mini program and the mobile app are scheduled for later releases.
+> Status: v0.2 operations enhancements (updated 2026-12-30). The content portal, membership, dues (bank-transfer reconciliation plus WeChat Pay Native and Alipay web), event registration and check-in, call for papers, elections, Open API / Webhooks, third-party login (WeChat / QQ), TOTP two-factor, password reset, admin-configurable order expiry, S3-compatible storage, OpenAPI contract checks, an upgrade test matrix and a read-only WeChat mini program starter are implemented. The Taro mini program, the member-facing API and the mobile app are scheduled for later releases.
 
 ## Why Qingjian
 
@@ -92,7 +92,8 @@ pnpm dev                          # start web (port 3000) and worker together
 - Admin console: <http://localhost:3000/login> (edit the site profile or switch organisation type under 系统设置)
 - Web only: `pnpm --filter @qingjian/web dev`
 - Worker only: `pnpm --filter @qingjian/worker dev`
-- Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm db:check`, `pnpm licenses:check`, `pnpm security:audit`, `pnpm --filter @qingjian/web build`
+- Checks: `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm db:check`, `pnpm db:upgrade-smoke`, `pnpm licenses:check`, `pnpm security:audit`, `pnpm --filter @qingjian/web build`
+- End-to-end tests (Playwright, run after the web build): `pnpm test:e2e` (uses system Chrome locally via `PLAYWRIGHT_CHANNEL=chrome`; installs bundled Chromium in CI)
 
 ## Production deployment (Docker Compose)
 

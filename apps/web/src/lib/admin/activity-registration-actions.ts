@@ -55,7 +55,7 @@ export async function registerActivityOnBehalfAction(formData: FormData): Promis
   if (!result.ok) redirect(`${basePath}?error=${result.code}`);
 
   const feeOrder =
-    result.status === "confirmed"
+    result.status !== "waitlisted"
       ? await ensureActivityFeeOrder({
           activityId: result.activity.id,
           title: result.activity.title,
@@ -83,17 +83,17 @@ export async function registerActivityOnBehalfAction(formData: FormData): Promis
     email: result.targetUser.email,
     type: "activity.registration",
     title:
-      result.status === "confirmed"
-        ? feeOrder
+      result.status === "waitlisted"
+        ? "秘书处已将您加入活动候补"
+        : feeOrder
           ? "秘书处已为您报名活动，请完成缴费"
-          : "秘书处已为您报名活动"
-        : "秘书处已将您加入活动候补",
+          : "秘书处已为您报名活动",
     body:
-      result.status === "confirmed"
-        ? feeOrder
-          ? `秘书处已代您报名「${result.activity.title}」，需缴纳报名费 ¥${(feeOrder.amount / 100).toFixed(2)}，请前往会员中心完成缴费。`
-          : `秘书处已代您报名「${result.activity.title}」。请留意活动时间与地点安排。`
-        : `「${result.activity.title}」名额已满，秘书处已将您加入候补名单。`,
+      result.status === "waitlisted"
+        ? `「${result.activity.title}」名额已满，秘书处已将您加入候补名单。`
+        : feeOrder
+          ? `秘书处已代您报名「${result.activity.title}」，需缴纳报名费 ¥${(feeOrder.amount / 100).toFixed(2)}，请前往会员中心完成缴费，缴费确认后名额方为保留。`
+          : `秘书处已代您报名「${result.activity.title}」。请留意活动时间与地点安排。`,
     link: feeOrder ? `/member/orders/${feeOrder.id}` : `/activities/${result.activity.slug}`,
   });
   await emitWebhook("activity.registration", {

@@ -33,6 +33,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "报名名单 · 青简管理后台" };
 
 const statusLabels: Record<string, string> = {
+  pending_payment: "待缴费",
   confirmed: "已确认",
   waitlisted: "候补",
   cancelled: "已取消",
@@ -77,7 +78,7 @@ export default async function ActivityRegistrationsPage({
     .orderBy(asc(activityRegistration.createdAt), desc(activityRegistration.id));
 
   const activeCount = rows.filter((r) =>
-    ["confirmed", "attended"].includes(r.registration.status),
+    ["pending_payment", "confirmed", "attended"].includes(r.registration.status),
   ).length;
   const registrationFields = getActivityRegistrationFields(act.formSchema);
   const selfCheckinLink = checkinUrl(act.id, publicBaseUrl());
@@ -256,7 +257,8 @@ export default async function ActivityRegistrationsPage({
                       className={`rounded-full px-2 py-0.5 text-xs font-medium ${
                         registration.status === "confirmed" || registration.status === "attended"
                           ? "bg-bamboo/15 text-bamboo"
-                          : registration.status === "waitlisted"
+                          : registration.status === "pending_payment" ||
+                              registration.status === "waitlisted"
                             ? "bg-cinnabar/15 text-cinnabar"
                             : "bg-ink/10 text-ink/55"
                       }`}
@@ -302,7 +304,9 @@ export default async function ActivityRegistrationsPage({
                       </button>
                     </form>
                   ) : null}
-                  {registration.status === "confirmed" || registration.status === "waitlisted" ? (
+                  {registration.status === "pending_payment" ||
+                  registration.status === "confirmed" ||
+                  registration.status === "waitlisted" ? (
                     <form action={cancelRegistrationAction}>
                       <input type="hidden" name="registrationId" value={registration.id} />
                       <input type="hidden" name="activityId" value={act.id} />

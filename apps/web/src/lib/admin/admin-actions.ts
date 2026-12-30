@@ -116,6 +116,33 @@ export async function grantAdminRole(formData: FormData): Promise<void> {
   redirect("/admin/admins?ok=granted");
 }
 
+export async function revokeUserSessionsAction(formData: FormData): Promise<void> {
+  const session = await requireAdmin("admins.manage");
+  const userId = field(formData, "userId");
+  if (!userId) redirect("/admin/admins?error=invalid");
+
+  const db = getDb();
+  const target = await db
+    .select({ id: user.id, email: user.email })
+    .from(user)
+    .where(eq(user.id, userId));
+  if (!target[0]) redirect("/admin/admins?error=invalid");
+
+  const context = await getAuth().$context;
+  await context.internalAdapter.deleteUserSessions(userId);
+
+  await writeAudit({
+    actorId: session.user.id,
+    action: "admin.sessions_revoke",
+    targetType: "user",
+    targetId: userId,
+    diff: { email: target[0].email },
+  });
+
+  revalidatePath("/admin/admins");
+  redirect("/admin/admins?ok=sessions_revoked");
+}
+
 export async function revokeAdminRole(formData: FormData): Promise<void> {
   const session = await requireAdmin("admins.manage");
   const userId = field(formData, "userId");

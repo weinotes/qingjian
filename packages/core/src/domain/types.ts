@@ -62,7 +62,13 @@ export const ACTIVITY_STATUSES = [  "draft",
 ] as const;
 export type ActivityStatus = (typeof ACTIVITY_STATUSES)[number];
 
-export const REGISTRATION_STATUSES = ["confirmed", "waitlisted", "cancelled", "attended"] as const;
+export const REGISTRATION_STATUSES = [
+  "pending_payment",
+  "confirmed",
+  "waitlisted",
+  "cancelled",
+  "attended",
+] as const;
 export type RegistrationStatus = (typeof REGISTRATION_STATUSES)[number];
 
 export const POST_STATUSES = ["draft", "published", "archived"] as const;

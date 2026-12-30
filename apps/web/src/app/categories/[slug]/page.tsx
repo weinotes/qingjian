@@ -51,7 +51,13 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
       publishedAt: post.publishedAt,
     })
     .from(post)
-    .where(and(eq(post.categoryId, cat.id), eq(post.status, "published")))
+    .where(
+      and(
+        eq(post.categoryId, cat.id),
+        eq(post.status, "published"),
+        eq(post.visibility, "public"),
+      ),
+    )
     .orderBy(desc(post.isPinned), asc(post.title));
 
   return (

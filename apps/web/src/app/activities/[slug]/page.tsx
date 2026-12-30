@@ -30,6 +30,7 @@ export const dynamic = "force-dynamic";
 
 const modeLabels: Record<string, string> = { offline: "线下", online: "线上", hybrid: "线上 + 线下" };
 const regStatusLabels: Record<string, string> = {
+  pending_payment: "待缴费（缴费确认后名额方为保留）",
   confirmed: "已报名成功",
   waitlisted: "候补中（如有人取消将按序递补）",
   attended: "已签到",
@@ -185,6 +186,8 @@ export default async function ActivityDetailPage({
             <img
               src={`/uploads/${act.coverKey}`}
               alt={act.title}
+              loading="lazy"
+              decoding="async"
               className="max-h-96 w-full object-cover"
             />
           </div>
@@ -192,7 +195,11 @@ export default async function ActivityDetailPage({
 
         {registered ? (
           <p className="mt-5 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo">
-            {registered === "waitlisted" ? "报名信息已提交，当前进入候补名单。" : "报名成功！"}
+            {registered === "waitlisted"
+              ? "报名信息已提交，当前进入候补名单。"
+              : registered === "pending_payment"
+                ? "报名信息已提交，请前往订单页完成缴费以保留名额。"
+                : "报名成功！"}
           </p>
         ) : null}
 
@@ -224,6 +231,16 @@ export default async function ActivityDetailPage({
                 报名人：
                 {((alreadyRegistered.formData ?? {}) as Record<string, string>).name ?? user?.name}
               </p>
+              {alreadyRegistered.status === "pending_payment" ? (
+                <p className="mt-2">
+                  <Link
+                    className="font-medium text-bamboo hover:underline"
+                    href="/member/orders"
+                  >
+                    前往我的订单完成缴费 →
+                  </Link>
+                </p>
+              ) : null}
             </div>
           ) : !open ? (
             <p className="mt-3 text-sm text-ink/65">

@@ -10,6 +10,7 @@ import { and, count, eq, isNull, notification } from "@qingjian/core";
 import { BrandMark } from "@qingjian/ui";
 
 import { PortalNav, type PortalNavItem } from "@/components/portal-nav";
+import { WechatBrowserNotice } from "@/components/wechat-browser-notice";
 import { logout } from "@/lib/auth-actions";
 import { getDb } from "@/lib/db";
 import { requireUser } from "@/lib/session";
@@ -82,6 +83,8 @@ export default async function MemberLayout({ children }: { children: ReactNode }
           </div>
         </div>
       </header>
+
+      <WechatBrowserNotice />
 
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-8 sm:px-8">{children}</main>
 

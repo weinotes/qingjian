@@ -308,12 +308,10 @@ user (better-auth 管理)
 
 ## 后置模型（占位，不在 MVP 建表）
 
-- `branch` 分支机构 / 专业委员会
-- `submission` / `review` / `review_assignment` 征文与评审
-- `election` / `ballot` 换届选举
 - `device_token` 未来 App / 小程序的推送设备令牌（platform: ios / android / miniprogram）
 - 小程序微信 openid / unionid 绑定关系后续存入 better-auth `account` 或独立身份表
-- `notification` 站内信已读状态（随 v0.2 通知中心定稿）
+
+> 已落地、不再属于占位的模型：`branch` 分支机构、`paper_submission` / `paper_review` 征文评审、`election` / `election_candidate` / `election_vote` 换届选举、`notification`（含已读状态）、`two_factor`（TOTP 两步验证），见 `packages/core/src/db/schema.ts`。
 
 ## 数据生命周期与合规
 

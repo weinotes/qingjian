@@ -15,7 +15,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:migrate": "drizzle-kit migrate",
+    "upgrade:smoke": "node scripts/upgrade-smoke.mjs",
+    "updater": "node scripts/updater.mjs"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

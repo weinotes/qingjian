@@ -1,0 +1,365 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Qingjian Open API",
+    "version": "0.2.0",
+    "description": "Qingjian's read-only Open API (v1). Every endpoint requires the admin-generated API token as a Bearer credential. Only published and public content is exposed; member-only content is never returned."
+  },
+  "servers": [
+    {
+      "url": "/",
+      "description": "Same-origin deployment"
+    }
+  ],
+  "security": [{ "bearerAuth": [] }],
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "qj_<token>",
+        "description": "Token generated under 后台 → 开放 API; stored as a SHA-256 hash server-side."
+      }
+    },
+    "parameters": {
+      "limit": {
+        "name": "limit",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 20 }
+      },
+      "offset": {
+        "name": "offset",
+        "in": "query",
+        "required": false,
+        "schema": { "type": "integer", "minimum": 0, "default": 0 }
+      }
+    },
+    "schemas": {
+      "Unauthorized": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "type": "string", "const": "unauthorized" } }
+      },
+      "NotFound": {
+        "type": "object",
+        "required": ["error"],
+        "properties": { "error": { "type": "string", "const": "not_found" } }
+      },
+      "Paging": {
+        "type": "object",
+        "required": ["limit", "offset"],
+        "properties": {
+          "limit": { "type": "integer" },
+          "offset": { "type": "integer" }
+        }
+      },
+      "CategoryRef": {
+        "type": "object",
+        "required": ["name", "slug"],
+        "properties": {
+          "name": { "type": "string" },
+          "slug": { "type": "string" }
+        }
+      },
+      "Meta": {
+        "type": "object",
+        "required": ["name", "englishName", "slogan", "description", "type"],
+        "properties": {
+          "name": { "type": "string" },
+          "englishName": { "type": "string" },
+          "slogan": { "type": "string" },
+          "description": { "type": "string" },
+          "type": { "type": "string", "enum": ["society", "association", "institute", "other"] }
+        }
+      },
+      "PostSummary": {
+        "type": "object",
+        "required": ["id", "slug", "title", "isPinned", "publishedAt", "updatedAt", "category"],
+        "properties": {
+          "id": { "type": "string" },
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "excerpt": { "type": ["string", "null"] },
+          "isPinned": { "type": "boolean" },
+          "publishedAt": { "type": ["string", "null"], "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "category": { "oneOf": [{ "$ref": "#/components/schemas/CategoryRef" }, { "type": "null" }] }
+        }
+      },
+      "PostDetail": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "contentMarkdown",
+          "contentHtml",
+          "isPinned",
+          "publishedAt",
+          "updatedAt",
+          "category"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "excerpt": { "type": ["string", "null"] },
+          "contentMarkdown": { "type": "string" },
+          "contentHtml": { "type": "string" },
+          "isPinned": { "type": "boolean" },
+          "publishedAt": { "type": ["string", "null"], "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "category": { "oneOf": [{ "$ref": "#/components/schemas/CategoryRef" }, { "type": "null" }] }
+        }
+      },
+      "CallForPapersSummary": {
+        "type": "object",
+        "required": ["id", "slug", "title", "opensAt", "closesAt", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "summary": { "type": ["string", "null"] },
+          "opensAt": { "type": ["string", "null"], "format": "date-time" },
+          "closesAt": { "type": ["string", "null"], "format": "date-time" },
+          "status": { "type": "string", "enum": ["open", "closed"] }
+        }
+      },
+      "CallForPapersDetail": {
+        "type": "object",
+        "required": ["id", "slug", "title", "contentHtml", "opensAt", "closesAt", "status"],
+        "properties": {
+          "id": { "type": "string" },
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "summary": { "type": ["string", "null"] },
+          "contentHtml": { "type": "string" },
+          "opensAt": { "type": ["string", "null"], "format": "date-time" },
+          "closesAt": { "type": ["string", "null"], "format": "date-time" },
+          "status": { "type": "string", "enum": ["open", "closed"] }
+        }
+      },
+      "ActivitySummary": {
+        "type": "object",
+        "required": [
+          "id",
+          "slug",
+          "title",
+          "mode",
+          "waitlistEnabled",
+          "memberOnly",
+          "feeAmount",
+          "status"
+        ],
+        "properties": {
+          "id": { "type": "string" },
+          "slug": { "type": "string" },
+          "title": { "type": "string" },
+          "summary": { "type": ["string", "null"] },
+          "mode": { "type": "string", "enum": ["offline", "online", "hybrid"] },
+          "location": { "type": ["string", "null"] },
+          "startAt": { "type": ["string", "null"], "format": "date-time" },
+          "endAt": { "type": ["string", "null"], "format": "date-time" },
+          "registrationStartAt": { "type": ["string", "null"], "format": "date-time" },
+          "registrationEndAt": { "type": ["string", "null"], "format": "date-time" },
+          "capacity": { "type": ["integer", "null"] },
+          "waitlistEnabled": { "type": "boolean" },
+          "memberOnly": { "type": "boolean" },
+          "feeAmount": { "type": "integer" },
+          "status": { "type": "string", "enum": ["published", "registration_closed"] }
+        }
+      }
+    },
+    "responses": {
+      "Unauthorized": {
+        "description": "Missing or invalid Bearer token",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/Unauthorized" } }
+        }
+      },
+      "NotFound": {
+        "description": "Content not found or not public",
+        "content": {
+          "application/json": { "schema": { "$ref": "#/components/schemas/NotFound" } }
+        }
+      }
+    }
+  },
+  "paths": {
+    "/api/v1/meta": {
+      "get": {
+        "operationId": "getMeta",
+        "summary": "Site profile",
+        "responses": {
+          "200": {
+            "description": "Organisation profile",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "$ref": "#/components/schemas/Meta" } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/posts": {
+      "get": {
+        "operationId": "listPosts",
+        "summary": "List published public posts",
+        "parameters": [
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Public posts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "paging"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/PostSummary" }
+                    },
+                    "paging": { "$ref": "#/components/schemas/Paging" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/posts/{slug}": {
+      "get": {
+        "operationId": "getPost",
+        "summary": "Get a published public post by slug",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Post detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "$ref": "#/components/schemas/PostDetail" } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/papers": {
+      "get": {
+        "operationId": "listCallsForPapers",
+        "summary": "List open or closed calls for papers",
+        "parameters": [
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Calls for papers",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "paging"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/CallForPapersSummary" }
+                    },
+                    "paging": { "$ref": "#/components/schemas/Paging" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    },
+    "/api/v1/papers/{slug}": {
+      "get": {
+        "operationId": "getCallForPapers",
+        "summary": "Get a published call for papers by slug",
+        "parameters": [
+          {
+            "name": "slug",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Call for papers detail",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data"],
+                  "properties": { "data": { "$ref": "#/components/schemas/CallForPapersDetail" } }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/api/v1/activities": {
+      "get": {
+        "operationId": "listActivities",
+        "summary": "List published activities",
+        "parameters": [
+          { "$ref": "#/components/parameters/limit" },
+          { "$ref": "#/components/parameters/offset" }
+        ],
+        "responses": {
+          "200": {
+            "description": "Published activities",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["data", "paging"],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/ActivitySummary" }
+                    },
+                    "paging": { "$ref": "#/components/schemas/Paging" }
+                  }
+                }
+              }
+            }
+          },
+          "401": { "$ref": "#/components/responses/Unauthorized" }
+        }
+      }
+    }
+  }
+}

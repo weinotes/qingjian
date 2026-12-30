@@ -12,6 +12,7 @@ import type { OrgType } from "@qingjian/core";
 import { saveSiteSettings, type SiteSettingsState } from "@/lib/admin/site-actions";
 import type {
   BankTransferSettings,
+  OrderExpirySettings,
   OrgPresetOption,
   SeoDefaults,
   SiteConfig,
@@ -29,6 +30,7 @@ export function SiteSettingsForm({
   site,
   seo,
   bankTransfer,
+  orderExpiry,
   presets,
   smtpConfigured,
   directoryEnabled,
@@ -38,6 +40,7 @@ export function SiteSettingsForm({
   site: SiteConfig;
   seo: SeoDefaults;
   bankTransfer: BankTransferSettings;
+  orderExpiry: OrderExpirySettings;
   presets: OrgPresetOption[];
   smtpConfigured: boolean;
   directoryEnabled: boolean;
@@ -269,6 +272,63 @@ export function SiteSettingsForm({
               className={inputClass}
               placeholder="例如：学会, 协会, 学术会议, 会员管理"
             />
+          </div>
+        </div>
+      </section>
+
+      <section className="rounded-2xl border border-ink/10 bg-white/60 p-5 sm:p-6">
+        <h2 className="font-serif-cn text-lg font-bold">订单超时设置</h2>
+        <p className="mt-1 text-sm text-ink/60">
+          未支付订单超过对应时长后由后台任务自动关闭；活动报名订单关闭时会同步取消待缴费报名、释放名额并递补候补。
+        </p>
+        <div className="mt-4 grid gap-4 sm:grid-cols-3">
+          <div>
+            <label className={labelClass} htmlFor="renewalMinutes">
+              续费订单超时（分钟）
+            </label>
+            <input
+              id="renewalMinutes"
+              name="renewalMinutes"
+              type="number"
+              min={5}
+              max={1440}
+              required
+              defaultValue={orderExpiry.renewalMinutes}
+              className={inputClass}
+            />
+            <p className="mt-1 text-xs text-ink/50">范围 5–1440 分钟。</p>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="admissionDays">
+              入会订单超时（天）
+            </label>
+            <input
+              id="admissionDays"
+              name="admissionDays"
+              type="number"
+              min={1}
+              max={90}
+              required
+              defaultValue={orderExpiry.admissionDays}
+              className={inputClass}
+            />
+            <p className="mt-1 text-xs text-ink/50">范围 1–90 天。</p>
+          </div>
+          <div>
+            <label className={labelClass} htmlFor="eventDays">
+              活动报名订单超时（天）
+            </label>
+            <input
+              id="eventDays"
+              name="eventDays"
+              type="number"
+              min={1}
+              max={90}
+              required
+              defaultValue={orderExpiry.eventDays}
+              className={inputClass}
+            />
+            <p className="mt-1 text-xs text-ink/50">范围 1–90 天。</p>
           </div>
         </div>
       </section>

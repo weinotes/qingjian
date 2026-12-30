@@ -1,0 +1,13 @@
+# Copyright 2026 Davey Wong <wgwcko@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+
+[Unit]
+Description=Run the Qingjian update request checker every 2 minutes
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=2min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

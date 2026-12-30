@@ -171,6 +171,8 @@ export default async function PostDetailPage({
             <img
               src={`/uploads/${row.coverKey}`}
               alt={row.post.title}
+              loading="lazy"
+              decoding="async"
               className="max-h-96 w-full object-cover"
             />
           </div>

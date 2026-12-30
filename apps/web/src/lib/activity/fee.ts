@@ -8,6 +8,7 @@ import { randomUUID } from "node:crypto";
 import { and, buildOrderNo, eq, feeOrder } from "@qingjian/core";
 
 import { getDb } from "@/lib/db";
+import { getOrderExpirySettings } from "@/lib/site";
 
 function todayShanghai(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
@@ -47,7 +48,8 @@ export async function ensureActivityFeeOrder(input: {
 
   const id = randomUUID();
   const orderNo = buildOrderNo(todayShanghai(), randomUUID().replace(/-/g, ""));
-  const expiresAt = new Date(Date.now() + 3 * 24 * 60 * 60 * 1000);
+  const expirySettings = await getOrderExpirySettings();
+  const expiresAt = new Date(Date.now() + expirySettings.eventDays * 24 * 60 * 60 * 1000);
   await db.insert(feeOrder).values({
     id,
     orderNo,

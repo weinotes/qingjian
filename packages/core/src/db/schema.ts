@@ -52,6 +52,7 @@ export const user = pgTable("user", {
   email: text("email").notNull().unique(),
   username: text("username").unique(),
   emailVerified: boolean("email_verified").notNull().default(false),
+  twoFactorEnabled: boolean("two_factor_enabled").notNull().default(false),
   image: text("image"),
   createdAt: createdAt(),
   updatedAt: updatedAt(),
@@ -97,7 +98,25 @@ export const verification = pgTable("verification", {
   updatedAt: updatedAt(),
 });
 
-export const authSchema = { user, session, account, verification };
+export const twoFactor = pgTable(
+  "two_factor",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    secret: text("secret").notNull(),
+    backupCodes: text("backup_codes").notNull(),
+    verified: boolean("verified").notNull().default(true),
+    failedVerificationCount: integer("failed_verification_count").notNull().default(0),
+    lockedUntil: timestamp("locked_until", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("two_factor_user_idx").on(t.userId)],
+);
+
+export const authSchema = { user, session, account, verification, twoFactor };
 
 // --- RBAC ------------------------------------------------------------------------
 
@@ -409,7 +428,7 @@ export const activityRegistration = pgTable(
     uniqueIndex("activity_registration_activity_user_uq").on(t.activityId, t.userId),
     check(
       "activity_registration_status_check",
-      sql`${t.status} in ('confirmed','waitlisted','cancelled','attended')`,
+      sql`${t.status} in ('pending_payment','confirmed','waitlisted','cancelled','attended')`,
     ),
   ],
 );
@@ -745,3 +764,23 @@ export const paymentReconcileRun = pgTable("payment_reconcile_run", {
   error: text("error"),
   createdAt: createdAt(),
 });
+
+// --- Self-hosted update requests (executed by the host-side updater) ------------
+
+export const updateJob = pgTable(
+  "update_job",
+  {
+    id: text("id").primaryKey(),
+    requestedBy: text("requested_by").references(() => user.id, { onDelete: "set null" }),
+    targetVersion: text("target_version").notNull(),
+    status: text("status").notNull().default("pending"),
+    log: text("log"),
+    createdAt: createdAt(),
+    startedAt: timestamp("started_at", { withTimezone: true, mode: "date" }),
+    finishedAt: timestamp("finished_at", { withTimezone: true, mode: "date" }),
+  },
+  (t) => [
+    index("update_job_status_created_idx").on(t.status, t.createdAt),
+    check("update_job_status_check", sql`${t.status} in ('pending','running','succeeded','failed','cancelled')`),
+  ],
+);

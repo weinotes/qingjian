@@ -58,7 +58,7 @@ export async function confirmCheckinAction(formData: FormData): Promise<void> {
   if (!registration || registration.status === "cancelled") {
     redirect(checkinPath(activityId, "not_registered"));
   }
-  if (registration.status === "waitlisted") {
+  if (registration.status === "waitlisted" || registration.status === "pending_payment") {
     redirect(checkinPath(activityId, "not_confirmed"));
   }
   if (registration.status === "attended") {

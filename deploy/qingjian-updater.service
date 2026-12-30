@@ -1,0 +1,20 @@
+# Copyright 2026 Davey Wong <wgwcko@gmail.com>
+# SPDX-License-Identifier: Apache-2.0
+#
+# Install on the host (paths assume /opt/qingjian):
+#   sudo cp deploy/qingjian-updater.service deploy/qingjian-updater.timer /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now qingjian-updater.timer
+# The service claims one pending `update_job` request from the database,
+# runs deploy/scripts/upgrade.sh and writes the result back to the job log.
+
+[Unit]
+Description=Qingjian host updater (claims pending update requests)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/qingjian
+ExecStart=/usr/bin/env bash -lc 'cd /opt/qingjian && pnpm --filter @qingjian/core updater'
+TimeoutStartSec=0

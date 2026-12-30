@@ -37,6 +37,9 @@ const siteSettingsSchema = z.object({
   bankAccountName: optionalText(120, "收款户名过长"),
   bankName: optionalText(120, "开户行名称过长"),
   bankAccountNo: optionalText(80, "银行账号过长"),
+  renewalMinutes: optionalText(10, "续费订单超时设置无效"),
+  admissionDays: optionalText(10, "入会订单超时设置无效"),
+  eventDays: optionalText(10, "活动订单超时设置无效"),
 });
 
 function field(formData: FormData, key: string): string {
@@ -77,6 +80,9 @@ export async function saveSiteSettings(
     bankAccountName: field(formData, "bankAccountName"),
     bankName: field(formData, "bankName"),
     bankAccountNo: field(formData, "bankAccountNo"),
+    renewalMinutes: field(formData, "renewalMinutes"),
+    admissionDays: field(formData, "admissionDays"),
+    eventDays: field(formData, "eventDays"),
   });
 
   if (!parsed.success) {
@@ -89,6 +95,30 @@ export async function saveSiteSettings(
       saved: false,
     };
   }
+
+  const rawRenewalMinutes = (parsed.data.renewalMinutes ?? "").trim() || "60";
+  const rawAdmissionDays = (parsed.data.admissionDays ?? "").trim() || "7";
+  const rawEventDays = (parsed.data.eventDays ?? "").trim() || "3";
+  const renewalMinutes = Number.parseInt(rawRenewalMinutes, 10);
+  const admissionDays = Number.parseInt(rawAdmissionDays, 10);
+  const eventDays = Number.parseInt(rawEventDays, 10);
+  if (
+    !/^\d+$/.test(rawRenewalMinutes) ||
+    !/^\d+$/.test(rawAdmissionDays) ||
+    !/^\d+$/.test(rawEventDays)
+  ) {
+    return { error: "订单超时时长须为正整数。", saved: false };
+  }
+  if (renewalMinutes < 5 || renewalMinutes > 1440) {
+    return { error: "续费订单超时须在 5–1440 分钟之间。", saved: false };
+  }
+  if (admissionDays < 1 || admissionDays > 90) {
+    return { error: "入会订单超时须在 1–90 天之间。", saved: false };
+  }
+  if (eventDays < 1 || eventDays > 90) {
+    return { error: "活动报名订单超时须在 1–90 天之间。", saved: false };
+  }
+  const orderExpiry = { renewalMinutes, admissionDays, eventDays };
 
   const profile = {
     type: parsed.data.orgType,
@@ -170,6 +200,18 @@ export async function saveSiteSettings(
         target: setting.key,
         set: { value: bankTransfer, updatedBy: session.user.id, updatedAt: now },
       });
+    await tx
+      .insert(setting)
+      .values({
+        key: "order.expiry",
+        value: orderExpiry,
+        updatedBy: session.user.id,
+        updatedAt: now,
+      })
+      .onConflictDoUpdate({
+        target: setting.key,
+        set: { value: orderExpiry, updatedBy: session.user.id, updatedAt: now },
+      });
   });
 
   await writeAudit({
@@ -183,6 +225,7 @@ export async function saveSiteSettings(
       bankTransferConfigured: Boolean(bankTransfer.accountName || bankTransfer.accountNo),
       directoryEnabled,
       themePreset: theme.preset,
+      orderExpiry,
     },
   });
 

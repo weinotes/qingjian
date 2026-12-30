@@ -1,0 +1,2 @@
+ALTER TABLE "activity_registration" DROP CONSTRAINT "activity_registration_status_check";--> statement-breakpoint
+ALTER TABLE "activity_registration" ADD CONSTRAINT "activity_registration_status_check" CHECK ("activity_registration"."status" in ('pending_payment','confirmed','waitlisted','cancelled','attended'));

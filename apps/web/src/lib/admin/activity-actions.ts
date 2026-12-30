@@ -17,6 +17,7 @@ import {
   asc,
   buildFallbackSlug,
   eq,
+  feeOrder,
   getActivityRegistrationFields,
   isValidSlug,
   parseYuanToFen,
@@ -275,8 +276,22 @@ export async function cancelRegistrationAction(formData: FormData): Promise<void
       .set({ status: "cancelled", updatedAt: new Date() })
       .where(eq(activityRegistration.id, registrationId));
 
+    if (existing.status === "pending_payment" || existing.status === "confirmed") {
+      await tx
+        .update(feeOrder)
+        .set({ status: "cancelled", updatedAt: new Date() })
+        .where(
+          and(
+            eq(feeOrder.activityId, activityId),
+            eq(feeOrder.userId, existing.userId),
+            eq(feeOrder.purpose, "event"),
+            eq(feeOrder.status, "pending"),
+          ),
+        );
+    }
+
     let promoted: { id: string; userId: string; email: string } | null = null;
-    if (existing.status === "confirmed") {
+    if (existing.status === "pending_payment" || existing.status === "confirmed") {
       const waitlist = await tx
         .select({
           id: activityRegistration.id,
@@ -297,7 +312,10 @@ export async function cancelRegistrationAction(formData: FormData): Promise<void
       if (promoted) {
         await tx
           .update(activityRegistration)
-          .set({ status: "confirmed", updatedAt: new Date() })
+          .set({
+            status: act.feeAmount > 0 ? "pending_payment" : "confirmed",
+            updatedAt: new Date(),
+          })
           .where(eq(activityRegistration.id, promoted.id));
       }
     }
@@ -335,7 +353,7 @@ export async function cancelRegistrationAction(formData: FormData): Promise<void
       type: "activity.registration",
       title: "活动候补已转为正式报名",
       body: feeOrder
-        ? `「${outcome.act.title}」已有名额空出，您已从候补名单转为正式报名，需缴纳报名费 ¥${(feeOrder.amount / 100).toFixed(2)}，请前往会员中心完成缴费。`
+        ? `「${outcome.act.title}」已有名额空出，您已从候补名单转为正式报名，需缴纳报名费 ¥${(feeOrder.amount / 100).toFixed(2)}，请前往会员中心完成缴费，缴费确认后名额方为保留。`
         : `「${outcome.act.title}」已有名额空出，您已从候补名单转为正式报名。`,
       link: feeOrder ? `/member/orders/${feeOrder.id}` : `/activities/${outcome.act.slug}`,
     });

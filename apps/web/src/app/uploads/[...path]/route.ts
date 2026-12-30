@@ -6,6 +6,7 @@
 import {
   activity,
   and,
+  banner,
   eq,
   feeOrder,
   feeRefund,
@@ -13,6 +14,7 @@ import {
   media,
   member,
   memberAttachment,
+  memberWork,
   paperSubmission,
   payment,
   post,
@@ -66,11 +68,22 @@ export async function GET(
         ),
       )
       .limit(1),
+    db
+      .select({ id: banner.id })
+      .from(banner)
+      .where(and(eq(banner.imageMediaId, row.id), eq(banner.isActive, true)))
+      .limit(1),
+    db
+      .select({ id: memberWork.id })
+      .from(memberWork)
+      .where(and(eq(memberWork.coverMediaId, row.id), eq(memberWork.status, "published")))
+      .limit(1),
   ]);
   const isPublic = publicReference.some((references) => references.length > 0);
 
   if (!isPublic) {
-    const [attachments, papers, paymentProofs, refundProofs, memberOnlyPosts] = await Promise.all([
+    const [attachments, papers, paymentProofs, refundProofs, memberOnlyPosts, workCovers, bannerRefs] =
+      await Promise.all([
       db
         .select({ userId: memberAttachment.userId })
         .from(memberAttachment)
@@ -100,12 +113,22 @@ export async function GET(
           ),
         )
         .limit(1),
+      db
+        .select({ userId: memberWork.userId })
+        .from(memberWork)
+        .where(eq(memberWork.coverMediaId, row.id)),
+      db
+        .select({ id: banner.id })
+        .from(banner)
+        .where(eq(banner.imageMediaId, row.id))
+        .limit(1),
     ]);
 
     const ownerIds = [
       ...attachments.map((item) => item.userId),
       ...papers.map((item) => item.userId),
       ...paymentProofs.map((item) => item.userId),
+      ...workCovers.map((item) => item.userId),
     ];
     const allowedCapabilities: Capability[] = [];
     if (attachments.length > 0) {
@@ -117,12 +140,17 @@ export async function GET(
     if (paymentProofs.length > 0 || refundProofs.length > 0) {
       allowedCapabilities.push("orders.view", "payments.confirm_offline");
     }
+    if (workCovers.length > 0 || bannerRefs.length > 0) {
+      allowedCapabilities.push("content.manage");
+    }
     const hasPrivateReference =
       attachments.length > 0 ||
       papers.length > 0 ||
       paymentProofs.length > 0 ||
       refundProofs.length > 0 ||
-      memberOnlyPosts.length > 0;
+      memberOnlyPosts.length > 0 ||
+      workCovers.length > 0 ||
+      bannerRefs.length > 0;
     if (!hasPrivateReference) {
       // Unreferenced media is still being managed in the admin media library.
       allowedCapabilities.push("media.manage");

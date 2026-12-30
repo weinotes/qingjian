@@ -10,13 +10,20 @@ import { asc, desc, election, inArray } from "@qingjian/core";
 
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "换届选举 · 青简",
-  description: "理事会与负责人换届选举公告与在线投票。",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteConfig();
+  return buildPageMetadata({
+    site,
+    title: `换届选举 · ${site.name}`,
+    description: `${site.name}的理事会与负责人换届选举公告与在线投票。`,
+    path: "/elections",
+  });
+}
 
 const statusLabels: Record<string, string> = {
   voting: "投票中",

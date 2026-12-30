@@ -4,6 +4,7 @@
  */
 
 import Link from "next/link";
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 
 import { and, count, eq, isNull, notification } from "@qingjian/core";
@@ -19,9 +20,14 @@ const MEMBER_NAV: PortalNavItem[] = [
   { href: "/member", label: "会员中心" },
   { href: "/member/orders", label: "会费订单" },
   { href: "/member/card", label: "电子会员卡" },
+  { href: "/member/works", label: "我的作品" },
   { href: "/member/profile", label: "个人资料" },
   { href: "/account/password", label: "修改密码" },
 ];
+
+export const metadata: Metadata = {
+  robots: { index: false, follow: false },
+};
 
 export default async function MemberLayout({ children }: { children: ReactNode }) {
   const user = await requireUser();

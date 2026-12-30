@@ -10,14 +10,20 @@ import { and, category, desc, eq, media, post } from "@qingjian/core";
 
 import { PortalFooter, PortalHeader, formatDate } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
-import { getOrgTerm } from "@/lib/site";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getOrgTerm, getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "文章与公告 · 青简 Qingjian",
-  description: "通知公告、机构动态与学术资讯。",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteConfig();
+  return buildPageMetadata({
+    site,
+    title: `文章与公告 · ${site.name}`,
+    description: `${site.name}的通知、公告与最新动态。`,
+    path: "/posts",
+  });
+}
 
 export default async function PostsPage() {
   const [rows, orgTerm] = await Promise.all([

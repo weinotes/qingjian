@@ -7,10 +7,22 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { and, category, eq, media, member, post, renderMarkdown } from "@qingjian/core";
+import {
+  and,
+  category,
+  eq,
+  media,
+  member,
+  post,
+  renderMarkdown,
+  user as userTable,
+} from "@qingjian/core";
 
 import { PortalFooter, PortalHeader, formatDate } from "@/components/portal-chrome";
+import { JsonLd } from "@/components/seo/json-ld";
 import { getDb } from "@/lib/db";
+import { articleJsonLd, breadcrumbJsonLd } from "@/lib/seo/json-ld";
+import { absoluteUrl, buildPageMetadata, siteBaseUrl } from "@/lib/seo/metadata";
 import { getSessionUser } from "@/lib/session";
 import { getSiteConfig } from "@/lib/site";
 
@@ -23,10 +35,12 @@ async function getPost(slug: string) {
       categoryName: category.name,
       categorySlug: category.slug,
       coverKey: media.storageKey,
+      authorName: userTable.name,
     })
     .from(post)
     .leftJoin(category, eq(post.categoryId, category.id))
     .leftJoin(media, eq(post.coverMediaId, media.id))
+    .leftJoin(userTable, eq(post.authorId, userTable.id))
     .where(and(eq(post.slug, slug), eq(post.status, "published")));
   return rows[0] ?? null;
 }
@@ -39,13 +53,21 @@ export async function generateMetadata({
   const { slug } = await params;
   const [row, site] = await Promise.all([getPost(slug), getSiteConfig()]);
   if (!row) return { title: `未找到内容 · ${site.name}` };
-  return {
+  const isMemberOnly = row.post.visibility === "member_only";
+  return buildPageMetadata({
+    site,
     title: `${row.post.seoTitle ?? row.post.title} · ${site.name}`,
-    description:
-      row.post.visibility === "member_only"
-        ? "会员专属内容，仅对有效会员开放。"
-        : (row.post.seoDescription ?? row.post.excerpt ?? undefined),
-  };
+    description: isMemberOnly
+      ? "会员专属内容，仅对有效会员开放。"
+      : (row.post.seoDescription ?? row.post.excerpt ?? undefined),
+    path: `/posts/${row.post.slug}`,
+    imagePath: row.coverKey ? `/uploads/${row.coverKey}` : null,
+    type: "article",
+    publishedTime: row.post.publishedAt ? row.post.publishedAt.toISOString() : null,
+    modifiedTime: row.post.updatedAt.toISOString(),
+    authors: row.authorName ? [row.authorName] : undefined,
+    robots: isMemberOnly ? { index: false, follow: false } : undefined,
+  });
 }
 
 function todayShanghai(): string {
@@ -137,9 +159,32 @@ export default async function PostDetailPage({
     }
   }
 
+  const site = await getSiteConfig();
+  const base = siteBaseUrl();
+  const articleUrl = absoluteUrl(`/posts/${row.post.slug}`, base);
+  const jsonLd = [
+    articleJsonLd({
+      title: row.post.title,
+      description: row.post.seoDescription ?? row.post.excerpt ?? undefined,
+      url: articleUrl,
+      imageUrl: row.coverKey ? absoluteUrl(`/uploads/${row.coverKey}`, base) : null,
+      datePublished: row.post.publishedAt,
+      dateModified: row.post.updatedAt,
+      authorName: row.authorName,
+      siteName: site.name,
+      logoUrl: absoluteUrl("/icons/icon-512.png", base),
+    }),
+    breadcrumbJsonLd([
+      { name: "首页", url: `${base}/` },
+      { name: "文章与公告", url: `${base}/posts` },
+      { name: row.post.title, url: articleUrl },
+    ]),
+  ];
+
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
+      <JsonLd data={jsonLd} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 sm:px-8">
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink/55">
           {row.post.visibility === "member_only" ? (
@@ -156,6 +201,10 @@ export default async function PostDetailPage({
             </Link>
           ) : null}
           {row.post.publishedAt ? <span>{formatDate(row.post.publishedAt)}</span> : null}
+          {row.authorName ? <span>作者：{row.authorName}</span> : null}
+          {row.post.updatedAt.getTime() - (row.post.publishedAt?.getTime() ?? row.post.updatedAt.getTime()) > 60000 ? (
+            <span>更新于 {formatDate(row.post.updatedAt)}</span>
+          ) : null}
         </div>
         <h1 className="mt-3 font-serif-cn text-3xl leading-snug font-bold sm:text-4xl">
           {row.post.title}

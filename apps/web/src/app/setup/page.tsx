@@ -17,6 +17,7 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "安装向导 · 青简 Qingjian",
+  robots: { index: false, follow: false },
 };
 
 export default async function SetupPage() {

@@ -10,11 +10,20 @@ import { and, asc, eq, gte, isNotNull, member, memberType } from "@qingjian/core
 
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 import { getDirectorySettings, getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "会员名录 · 青简" };
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteConfig();
+  return buildPageMetadata({
+    site,
+    title: `会员名录 · ${site.name}`,
+    description: `${site.name}有效会员名录（仅展示姓名、工作单位、职称与会员类别）。`,
+    path: "/members",
+  });
+}
 
 function todayShanghai(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());

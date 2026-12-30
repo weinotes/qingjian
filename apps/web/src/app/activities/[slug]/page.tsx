@@ -22,7 +22,10 @@ import {
 
 import { ActivityRegisterForm } from "@/components/activity/activity-register-form";
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
+import { JsonLd } from "@/components/seo/json-ld";
 import { getDb } from "@/lib/db";
+import { breadcrumbJsonLd, eventJsonLd } from "@/lib/seo/json-ld";
+import { absoluteUrl, buildPageMetadata, siteBaseUrl } from "@/lib/seo/metadata";
 import { getSessionUser } from "@/lib/session";
 import { getSiteConfig } from "@/lib/site";
 
@@ -73,10 +76,13 @@ export async function generateMetadata({
   const { slug } = await params;
   const [item, site] = await Promise.all([getActivity(slug), getSiteConfig()]);
   if (!item) return { title: `未找到活动 · ${site.name}` };
-  return {
+  return buildPageMetadata({
+    site,
     title: `${item.title} · ${site.name}`,
-    description: item.summary ?? undefined,
-  };
+    description: item.summary ?? `${site.name}活动：${item.title}`,
+    path: `/activities/${item.slug}`,
+    imagePath: item.coverKey ? `/uploads/${item.coverKey}` : null,
+  });
 }
 
 function todayShanghai(): string {
@@ -94,6 +100,33 @@ export default async function ActivityDetailPage({
   const { registered } = await searchParams;
   const act = await getActivity(slug);
   if (!act) notFound();
+
+  const site = await getSiteConfig();
+  const base = siteBaseUrl();
+  const activityUrl = absoluteUrl(`/activities/${act.slug}`, base);
+  const jsonLd = [
+    eventJsonLd({
+      title: act.title,
+      summary: act.summary,
+      url: activityUrl,
+      siteName: site.name,
+      logoUrl: absoluteUrl("/icons/icon-512.png", base),
+      coverUrl: act.coverKey ? absoluteUrl(`/uploads/${act.coverKey}`, base) : null,
+      mode: act.mode,
+      location: act.location,
+      startAt: act.startAt,
+      endAt: act.endAt,
+      registrationStartAt: act.registrationStartAt,
+      registrationEndAt: act.registrationEndAt,
+      feeAmount: act.feeAmount,
+      status: act.status,
+    }),
+    breadcrumbJsonLd([
+      { name: "首页", url: `${base}/` },
+      { name: "学术活动", url: `${base}/activities` },
+      { name: act.title, url: activityUrl },
+    ]),
+  ];
 
   const db = getDb();
   const user = await getSessionUser();
@@ -133,6 +166,7 @@ export default async function ActivityDetailPage({
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
+      <JsonLd data={jsonLd} />
       <main className="mx-auto w-full max-w-3xl flex-1 px-5 py-10 sm:px-8">
         <p className="text-sm">
           <Link className="text-bamboo hover:underline" href="/activities">

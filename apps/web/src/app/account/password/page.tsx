@@ -15,7 +15,7 @@ import { requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = { title: "账号安全 · 青简" };
+export const metadata: Metadata = { title: "账号安全 · 青简", robots: { index: false, follow: false } };
 
 export default async function ChangePasswordPage() {
   const currentUser = await requireUser();

@@ -30,6 +30,8 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
       { href: "/admin/posts", label: "文章与公告", capability: "content.manage" },
       { href: "/admin/categories", label: "栏目", capability: "content.manage" },
       { href: "/admin/pages", label: "单页", capability: "content.manage" },
+      { href: "/admin/works", label: "会员作品", capability: "content.manage" },
+      { href: "/admin/banners", label: "首页宣传图", capability: "content.manage" },
       { href: "/admin/media", label: "媒体库", capability: "media.manage" },
     ],
   },

@@ -10,13 +10,20 @@ import { asc, inArray, activity, isRegistrationWindowOpen } from "@qingjian/core
 
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "活动 · 青简 Qingjian",
-  description: "会议、年会与学术活动报名。",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteConfig();
+  return buildPageMetadata({
+    site,
+    title: `学术活动 · ${site.name}`,
+    description: `${site.name}的会议、年会与学术活动报名。`,
+    path: "/activities",
+  });
+}
 
 const modeLabels: Record<string, string> = { offline: "线下", online: "线上", hybrid: "线上 + 线下" };
 

@@ -10,13 +10,20 @@ import { asc, callForPapers, desc, ne } from "@qingjian/core";
 
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "征文投稿 · 青简",
-  description: "征文通知、投稿须知与征稿进展。",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteConfig();
+  return buildPageMetadata({
+    site,
+    title: `征文投稿 · ${site.name}`,
+    description: `${site.name}的征文通知、投稿须知与征稿进展。`,
+    path: "/papers",
+  });
+}
 
 const statusLabels: Record<string, string> = {
   open: "征稿中",

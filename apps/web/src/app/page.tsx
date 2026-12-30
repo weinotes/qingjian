@@ -3,6 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -10,25 +11,41 @@ import {
   activity,
   and,
   asc,
+  banner,
   category,
   desc,
   eq,
   getOrgPreset,
   inArray,
+  isRegistrationWindowOpen,
+  media,
+  memberWork,
   page,
   post,
 } from "@qingjian/core";
-import { BrandMark } from "@qingjian/ui";
 
+import { HomeHeroCarousel } from "@/components/home-hero-carousel";
 import { PortalFooter, PortalHeader, formatDate } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo/metadata";
 import { isSetupInitialized } from "@/lib/setup-service";
-import { getSiteConfig } from "@/lib/site";
+import { getDirectorySettings, getSeoSettings, getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-function dayParts(value: Date | null): { day: string; ym: string } {
-  if (!value) return { day: "--", ym: "" };
+export async function generateMetadata(): Promise<Metadata> {
+  const [site, seo] = await Promise.all([getSiteConfig(), getSeoSettings()]);
+  return buildPageMetadata({
+    site,
+    title: seo.title,
+    description: seo.description,
+    keywords: seo.keywords,
+    path: "/",
+  });
+}
+
+function dayParts(value: Date | null): { day: string; ym: string; year: string; month: string } {
+  if (!value) return { day: "--", ym: "", year: "", month: "" };
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone: "Asia/Shanghai",
     year: "numeric",
@@ -36,7 +53,38 @@ function dayParts(value: Date | null): { day: string; ym: string } {
     day: "2-digit",
   }).formatToParts(value);
   const pick = (type: string) => parts.find((part) => part.type === type)?.value ?? "";
-  return { day: pick("day"), ym: `${pick("year")}-${pick("month")}` };
+  const year = pick("year");
+  const month = pick("month");
+  return { day: pick("day"), ym: `${year}-${month}`, year, month };
+}
+
+function SectionHeading({
+  title,
+  english,
+  href,
+}: {
+  title: string;
+  english: string;
+  href?: string;
+}) {
+  return (
+    <div className="flex items-end justify-between gap-3 border-b border-ink/10 pb-3">
+      <div>
+        <h2 className="font-serif-cn text-xl font-bold tracking-wide text-ink sm:text-[22px]">
+          {title}
+        </h2>
+        <p className="mt-1 text-[10px] font-medium tracking-[0.24em] text-bamboo/70">{english}</p>
+      </div>
+      {href ? (
+        <Link
+          className="shrink-0 text-xs font-medium text-ink/55 transition-colors hover:text-bamboo"
+          href={href}
+        >
+          更多 ›
+        </Link>
+      ) : null}
+    </div>
+  );
 }
 
 export default async function HomePage() {
@@ -45,7 +93,7 @@ export default async function HomePage() {
   }
 
   const db = getDb();
-  const [site, categories, posts, activities, pages] = await Promise.all([
+  const [site, categories, posts, activities, pages, directory, banners, works] = await Promise.all([
     getSiteConfig(),
     db
       .select()
@@ -62,9 +110,11 @@ export default async function HomePage() {
         publishedAt: post.publishedAt,
         categoryId: post.categoryId,
         categoryName: category.name,
+        coverKey: media.storageKey,
       })
       .from(post)
       .leftJoin(category, eq(post.categoryId, category.id))
+      .leftJoin(media, eq(post.coverMediaId, media.id))
       .where(and(eq(post.status, "published"), eq(post.visibility, "public")))
       .orderBy(desc(post.isPinned), desc(post.publishedAt))
       .limit(60),
@@ -76,6 +126,10 @@ export default async function HomePage() {
         summary: activity.summary,
         location: activity.location,
         startAt: activity.startAt,
+        endAt: activity.endAt,
+        registrationStartAt: activity.registrationStartAt,
+        registrationEndAt: activity.registrationEndAt,
+        status: activity.status,
       })
       .from(activity)
       .where(inArray(activity.status, ["published", "registration_closed"]))
@@ -86,27 +140,106 @@ export default async function HomePage() {
       .from(page)
       .where(eq(page.status, "published"))
       .orderBy(asc(page.createdAt))
+      .limit(12),
+    getDirectorySettings(),
+    db
+      .select({
+        id: banner.id,
+        title: banner.title,
+        subtitle: banner.subtitle,
+        linkUrl: banner.linkUrl,
+        coverKey: media.storageKey,
+      })
+      .from(banner)
+      .leftJoin(media, eq(banner.imageMediaId, media.id))
+      .where(eq(banner.isActive, true))
+      .orderBy(asc(banner.sortOrder), asc(banner.createdAt))
       .limit(6),
+    db
+      .select({
+        id: memberWork.id,
+        title: memberWork.title,
+        workType: memberWork.workType,
+        authorName: memberWork.authorName,
+        publishedAt: memberWork.publishedAt,
+        coverKey: media.storageKey,
+      })
+      .from(memberWork)
+      .leftJoin(media, eq(memberWork.coverMediaId, media.id))
+      .where(eq(memberWork.status, "published"))
+      .orderBy(desc(memberWork.publishedAt))
+      .limit(3),
   ]);
 
   const preset = getOrgPreset(site.type);
   const pinned = posts.find((item) => item.isPinned) ?? posts[0] ?? null;
-  const latest = posts.filter((item) => item !== pinned).slice(0, 6);
+  const featuredSource = pinned ? [pinned, ...posts.filter((item) => item.id !== pinned.id)] : posts;
+  const featuredSlides = featuredSource.slice(0, 4).map((item) => ({
+    id: item.id,
+    title: item.title,
+    excerpt: item.excerpt,
+    href: `/posts/${item.slug}`,
+    external: false,
+    dateLabel: formatDate(item.publishedAt),
+    coverUrl: item.coverKey ? `/uploads/${item.coverKey}` : null,
+  }));
+  const bannerSlides = banners
+    .filter((item) => item.coverKey)
+    .map((item) => ({
+      id: item.id,
+      title: item.title,
+      excerpt: item.subtitle,
+      href: item.linkUrl,
+      external: /^https?:\/\//i.test(item.linkUrl ?? ""),
+      dateLabel: undefined,
+      coverUrl: item.coverKey ? `/uploads/${item.coverKey}` : null,
+    }));
+  const slides = bannerSlides.length > 0 ? bannerSlides : featuredSlides;
+
+  const workTypeLabels: Record<string, string> = {
+    poetry: "诗词",
+    calligraphy: "书法",
+    painting: "绘画",
+    other: "其他",
+  };
+
+  const noticeCategory =
+    categories.find((item) => item.slug === "notices" || item.name === "通知公告") ?? null;
+  const notices = noticeCategory
+    ? posts.filter((item) => item.categoryId === noticeCategory.id).slice(0, 6)
+    : posts.slice(0, 6);
+
+  const newsCategory =
+    categories.find(
+      (item) =>
+        item.id !== noticeCategory?.id &&
+        (item.name === preset.terms.newsTitle || item.slug === "news"),
+    ) ?? categories.find((item) => item.id !== noticeCategory?.id) ?? null;
+  const newsPosts = newsCategory
+    ? posts.filter((item) => item.categoryId === newsCategory.id).slice(0, 5)
+    : posts.filter((item) => item.categoryId !== noticeCategory?.id).slice(0, 5);
+  const newsTitle = newsCategory?.name ?? preset.terms.newsTitle;
+
   const categorySections = categories
+    .filter((item) => item.id !== noticeCategory?.id && item.id !== newsCategory?.id)
     .map((cat) => ({
       category: cat,
-      posts: posts.filter((item) => item.categoryId === cat.id).slice(0, 5),
+      posts: posts.filter((item) => item.categoryId === cat.id).slice(0, 4),
     }))
-    .filter((section) => section.posts.length > 0 && section.category.name !== "通知公告")
+    .filter((section) => section.posts.length > 0)
     .slice(0, 3);
 
-  const services = [
+  const joinPage = pages.find((item) => item.slug === "join") ?? null;
+  const guideHref = joinPage ? `/pages/${joinPage.slug}` : "/member/apply";
+  const quickLinks = [
     { href: "/member/apply", label: "申请入会", hint: "在线填写申请" },
-    { href: "/member", label: "会员中心", hint: "档案与通知" },
     { href: "/member/orders", label: "会费订单", hint: "缴费与续费" },
     { href: "/member/card", label: "电子会员卡", hint: "二维码核验" },
     { href: "/papers", label: "征文投稿", hint: "在线提交稿件" },
     { href: "/elections", label: "换届选举", hint: "在线投票" },
+    ...(directory.enabled
+      ? [{ href: "/members", label: "会员名录", hint: "有效会员展示" }]
+      : []),
   ];
 
   return (
@@ -114,125 +247,97 @@ export default async function HomePage() {
       <PortalHeader />
 
       <main className="flex-1">
-        {/* 横幅 */}
-        <section className="relative overflow-hidden bg-ink text-paper">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_10%,rgba(158,42,43,0.5),transparent_46%),radial-gradient(circle_at_8%_92%,rgba(176,138,74,0.2),transparent_42%)]" />
-          <div className="relative mx-auto grid w-full max-w-6xl gap-10 px-5 py-12 sm:px-8 sm:py-16 lg:grid-cols-[1fr_auto] lg:items-center">
-            <div>
-              {site.englishName ? (
-                <p className="text-[11px] tracking-[0.3em] text-paper/55">{site.englishName}</p>
-              ) : null}
-              <h1 className="site-hero mt-4 font-serif-cn text-3xl font-bold leading-tight tracking-wide sm:text-5xl">
-                {site.name}
-              </h1>
-              <p className="mt-4 font-serif-cn text-lg tracking-wide text-paper/85 sm:text-xl">
-                {site.slogan}
-              </p>
-              {site.description ? (
-                <p className="mt-3 max-w-2xl text-sm leading-relaxed text-paper/65">
-                  {site.description}
-                </p>
-              ) : null}
-              <div className="mt-8 flex flex-wrap gap-3">
-                <Link
-                  href="/member/apply"
-                  className="inline-flex h-11 items-center rounded-full bg-bamboo px-7 text-sm font-semibold text-paper transition-colors hover:bg-bamboo/90"
-                >
-                  申请入会
-                </Link>
-                <Link
-                  href="/member"
-                  className="inline-flex h-11 items-center rounded-full border border-paper/30 px-6 text-sm font-medium text-paper/90 transition-colors hover:bg-white/10"
-                >
-                  会员中心
-                </Link>
-                <Link
-                  href="/papers"
-                  className="inline-flex h-11 items-center rounded-full border border-paper/30 px-6 text-sm font-medium text-paper/90 transition-colors hover:bg-white/10"
-                >
-                  征文投稿
-                </Link>
-                <Link
-                  href="/elections"
-                  className="inline-flex h-11 items-center rounded-full border border-paper/30 px-6 text-sm font-medium text-paper/90 transition-colors hover:bg-white/10"
-                >
-                  换届选举
-                </Link>
-              </div>
-            </div>
-            <div className="hidden justify-self-end lg:block">
-              <div className="flex h-52 w-52 items-center justify-center rounded-full border border-paper/15 bg-white/5">
-                <div className="flex h-40 w-40 items-center justify-center rounded-full border border-gold/30">
-                  <BrandMark size={108} />
-                </div>
-              </div>
-            </div>
-          </div>
-          {pinned ? (
-            <div className="relative border-t border-paper/10 bg-black/25">
-              <div className="mx-auto flex w-full max-w-6xl items-center gap-3 px-5 py-3 text-sm sm:px-8">
-                <span className="shrink-0 rounded-sm bg-bamboo px-2 py-0.5 text-[11px] font-medium tracking-wide text-paper">
-                  置顶
-                </span>
-                <Link
-                  className="min-w-0 flex-1 truncate text-paper/90 transition-colors hover:text-white"
-                  href={`/posts/${pinned.slug}`}
-                >
-                  {pinned.title}
-                </Link>
-                <span className="hidden shrink-0 text-xs text-paper/45 sm:inline">
-                  {formatDate(pinned.publishedAt)}
-                </span>
-              </div>
-            </div>
-          ) : null}
-        </section>
+        <HomeHeroCarousel
+          siteName={site.name}
+          englishName={site.englishName}
+          slogan={site.slogan}
+          slides={slides}
+          eyebrow={bannerSlides.length > 0 ? "专题推荐" : "首页新闻"}
+        />
 
         <div className="mx-auto w-full max-w-6xl space-y-12 px-5 py-10 sm:px-8 sm:py-12">
-          {/* 通知公告 + 学术活动 + 会员服务 */}
-          <section className="grid items-start gap-6 lg:grid-cols-3">
-            <div className="min-w-0 rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6 lg:col-span-2">
-              <div className="flex items-center justify-between">
-                <h2 className="society-heading text-xl">通知公告</h2>
-                <Link className="text-xs font-medium text-bamboo hover:underline" href="/posts">
-                  更多 ›
-                </Link>
-              </div>
-              {latest.length === 0 ? (
-                <p className="mt-6 text-sm text-ink/55">暂无公开内容。</p>
+          {/* 学会动态 + 通知公告 + 会员服务侧栏 */}
+          <section className="grid items-start gap-8 lg:grid-cols-[1.05fr_1fr_310px]">
+            <div className="min-w-0">
+              <SectionHeading
+                title={newsTitle}
+                english="NEWS"
+                href={newsCategory ? `/categories/${newsCategory.slug}` : "/posts"}
+              />
+              {newsPosts.length === 0 ? (
+                <p className="mt-6 text-sm text-ink/55">暂无公开动态。</p>
               ) : (
-                <ul className="mt-4 divide-y divide-ink/10">
-                  {latest.map((item) => {
+                <ul className="mt-4">
+                  {newsPosts.map((item, index) => (
+                    <li
+                      key={item.id}
+                      className="border-b border-ink/10 pb-4 pt-4 first:pt-1 last:border-0"
+                    >
+                      <Link className="group block" href={`/posts/${item.slug}`}>
+                        <span className="block text-xs font-medium tracking-wide text-bamboo/80">
+                          {formatDate(item.publishedAt)}
+                        </span>
+                        <span
+                          className={
+                            index === 0
+                              ? "mt-1.5 block font-serif-cn text-lg font-bold leading-snug text-ink transition-colors group-hover:text-bamboo"
+                              : "mt-1.5 block text-sm font-medium leading-snug text-ink transition-colors group-hover:text-bamboo"
+                          }
+                        >
+                          {item.title}
+                        </span>
+                        {item.excerpt ? (
+                          <span
+                            className={`mt-1.5 block text-xs leading-relaxed text-ink/55 ${
+                              index === 0 ? "line-clamp-2" : "line-clamp-1"
+                            }`}
+                          >
+                            {item.excerpt}
+                          </span>
+                        ) : null}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="min-w-0">
+              <SectionHeading
+                title="通知公告"
+                english="ANNOUNCEMENTS"
+                href={noticeCategory ? `/categories/${noticeCategory.slug}` : "/posts"}
+              />
+              {notices.length === 0 ? (
+                <p className="mt-6 text-sm text-ink/55">暂无通知公告。</p>
+              ) : (
+                <ul className="mt-4 space-y-4">
+                  {notices.map((item) => {
                     const parts = dayParts(item.publishedAt);
                     return (
                       <li key={item.id}>
-                        <Link
-                          className="group flex items-center gap-4 py-3.5"
-                          href={`/posts/${item.slug}`}
-                        >
-                          <span className="w-14 shrink-0 border-r border-ink/10 pr-3 text-center">
-                            <span className="block font-serif-cn text-2xl font-bold leading-none text-bamboo">
+                        <Link className="group flex items-start gap-3.5" href={`/posts/${item.slug}`}>
+                          <span className="flex w-14 shrink-0 flex-col items-center rounded-md border border-bamboo/30 bg-white px-1 py-1.5 text-center">
+                            <span className="font-serif-cn text-xl font-bold leading-none text-bamboo">
                               {parts.day}
                             </span>
-                            <span className="mt-1 block text-[10px] tracking-wide text-ink/45">
-                              {parts.ym}
+                            <span className="mt-1 text-[9px] leading-tight text-ink/45">
+                              {parts.month ? `${parts.month}月` : ""}
+                            </span>
+                            <span className="mt-0.5 text-[9px] leading-tight text-ink/40">
+                              {parts.year ?? ""}
                             </span>
                           </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate font-medium text-ink transition-colors group-hover:text-bamboo">
+                          <span className="min-w-0 flex-1 pt-0.5">
+                            <span className="line-clamp-2 text-sm font-medium leading-snug text-ink transition-colors group-hover:text-bamboo">
                               {item.title}
                             </span>
                             {item.excerpt ? (
-                              <span className="mt-0.5 block truncate text-xs text-ink/50">
+                              <span className="mt-1 line-clamp-1 text-xs text-ink/50">
                                 {item.excerpt}
                               </span>
                             ) : null}
                           </span>
-                          {item.categoryName ? (
-                            <span className="hidden shrink-0 rounded-sm bg-bamboo/10 px-2 py-0.5 text-xs text-bamboo sm:inline">
-                              {item.categoryName}
-                            </span>
-                          ) : null}
                         </Link>
                       </li>
                     );
@@ -241,86 +346,124 @@ export default async function HomePage() {
               )}
             </div>
 
-            <div className="min-w-0 space-y-6">
-              <div className="rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="society-heading text-xl">{preset.terms.activityTitle}</h2>
-                  <Link className="text-xs font-medium text-bamboo hover:underline" href="/activities">
-                    更多 ›
-                  </Link>
-                </div>
-                {activities.length === 0 ? (
-                  <p className="mt-5 text-sm text-ink/55">暂无活动安排。</p>
-                ) : (
-                  <ul className="mt-4 space-y-4">
-                    {activities.map((item) => {
-                      const parts = dayParts(item.startAt);
-                      return (
-                        <li key={item.id}>
-                          <Link className="group flex items-start gap-3" href={`/activities/${item.slug}`}>
-                            <span className="w-14 shrink-0 rounded-xl border border-bamboo/25 bg-bamboo/5 py-2 text-center">
-                              <span className="block font-serif-cn text-2xl font-bold leading-none text-bamboo">
-                                {parts.day}
-                              </span>
-                              <span className="mt-1 block text-[10px] text-ink/45">{parts.ym}</span>
-                            </span>
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-medium text-ink transition-colors group-hover:text-bamboo">
-                                {item.title}
-                              </span>
-                              {item.location ? (
-                                <span className="mt-0.5 block truncate text-xs text-ink/50">
-                                  {item.location}
-                                </span>
-                              ) : null}
-                            </span>
-                          </Link>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-
-              <div className="rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6">
-                <h2 className="society-heading text-xl">会员服务</h2>
-                <div className="mt-4 grid grid-cols-2 gap-2.5">
-                  {services.map((item) => (
+            <aside className="min-w-0 space-y-5">
+              <div className="relative overflow-hidden rounded-xl bg-ink p-6 text-paper">
+                <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_85%_0%,rgba(158,42,43,0.55),transparent_55%)]" />
+                <div className="relative">
+                  <h2 className="font-serif-cn text-xl font-bold tracking-wide">会员服务</h2>
+                  <p className="mt-1 text-[10px] font-medium tracking-[0.24em] text-paper/45">
+                    MEMBER SERVICES
+                  </p>
+                  <p className="mt-3 text-xs leading-relaxed text-paper/70">
+                    {preset.terms.memberServiceDescription}
+                  </p>
+                  <div className="mt-5 grid gap-2.5">
                     <Link
-                      key={item.href}
-                      href={item.href}
-                      className="rounded-xl border border-ink/10 bg-paper/60 px-3.5 py-3 transition-colors hover:border-bamboo/40 hover:bg-bamboo/5"
+                      href={guideHref}
+                      className="inline-flex h-10 items-center justify-center rounded-md bg-paper text-sm font-semibold text-ink transition-colors hover:bg-white"
                     >
-                      <span className="block text-sm font-medium text-ink">{item.label}</span>
-                      <span className="mt-0.5 block text-[11px] text-ink/45">{item.hint}</span>
+                      入会指南
                     </Link>
-                  ))}
-                </div>
-              </div>
-            </div>
-          </section>
-
-          {/* 栏目动态 */}
-          {categorySections.length > 0 ? (
-            <section className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-              {categorySections.map(({ category: cat, posts: items }) => (
-                <div key={cat.id} className="min-w-0 rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6">
-                  <div className="flex items-center justify-between">
-                    <h2 className="society-heading text-xl">{cat.name}</h2>
                     <Link
-                      className="text-xs font-medium text-bamboo hover:underline"
-                      href={`/categories/${cat.slug}`}
+                      href="/member"
+                      className="inline-flex h-10 items-center justify-center rounded-md border border-paper/30 text-sm font-medium text-paper transition-colors hover:bg-white/10"
                     >
-                      更多 ›
+                      会员系统
                     </Link>
                   </div>
-                  <ul className="mt-4 space-y-3">
-                    {items.map((item) => (
-                      <li key={item.id}>
-                        <Link
-                          className="group block border-b border-dashed border-ink/10 pb-3 last:border-0 last:pb-0"
-                          href={`/posts/${item.slug}`}
+                </div>
+              </div>
+              <div className="rounded-xl border border-ink/10 bg-white/70 p-5">
+                <h3 className="font-serif-cn text-base font-bold text-ink">快捷服务</h3>
+                <ul className="mt-3 divide-y divide-ink/5 text-sm">
+                  {quickLinks.map((item) => (
+                    <li key={item.href}>
+                      <Link
+                        className="group flex items-center justify-between gap-2 py-2.5 transition-colors"
+                        href={item.href}
+                      >
+                        <span className="font-medium text-ink/85 group-hover:text-bamboo">
+                          {item.label}
+                        </span>
+                        <span className="text-[11px] text-ink/40 group-hover:text-bamboo/70">
+                          {item.hint} ›
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </aside>
+          </section>
+
+          {/* 学术活动 */}
+          <section>
+            <SectionHeading title={preset.terms.activityTitle} english="ACTIVITIES" href="/activities" />
+            {activities.length === 0 ? (
+              <p className="mt-6 text-sm text-ink/55">暂无活动安排。</p>
+            ) : (
+              <div className="mt-5 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                {activities.map((item) => {
+                  const parts = dayParts(item.startAt);
+                  const open = isRegistrationWindowOpen({
+                    status: item.status,
+                    registrationStartAt: item.registrationStartAt,
+                    registrationEndAt: item.registrationEndAt,
+                  });
+                  return (
+                    <Link
+                      key={item.id}
+                      href={`/activities/${item.slug}`}
+                      className="group flex gap-4 rounded-xl border border-ink/10 bg-white/70 p-4 transition-colors hover:border-bamboo/40"
+                    >
+                      <span className="flex w-14 shrink-0 flex-col items-center self-start rounded-md border border-bamboo/25 bg-bamboo/5 py-2 text-center">
+                        <span className="font-serif-cn text-2xl font-bold leading-none text-bamboo">
+                          {parts.day}
+                        </span>
+                        <span className="mt-1 text-[10px] text-ink/45">{parts.ym}</span>
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span
+                          className={`inline-flex rounded-sm px-1.5 py-0.5 text-[10px] font-medium ${
+                            open ? "bg-bamboo/10 text-bamboo" : "bg-ink/5 text-ink/50"
+                          }`}
                         >
+                          {open
+                            ? "报名中"
+                            : item.status === "registration_closed"
+                              ? "报名截止"
+                              : "已发布"}
+                        </span>
+                        <span className="mt-1.5 block truncate font-medium text-ink transition-colors group-hover:text-bamboo">
+                          {item.title}
+                        </span>
+                        {item.location ? (
+                          <span className="mt-0.5 block truncate text-xs text-ink/50">
+                            {item.location}
+                          </span>
+                        ) : null}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+
+          {/* 其他栏目 */}
+          {categorySections.length > 0 ? (
+            <section className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+              {categorySections.map(({ category: cat, posts: items }) => (
+                <div key={cat.id} className="min-w-0">
+                  <SectionHeading
+                    title={cat.name}
+                    english="COLUMN"
+                    href={`/categories/${cat.slug}`}
+                  />
+                  <ul className="mt-4">
+                    {items.map((item) => (
+                      <li key={item.id} className="border-b border-ink/10 py-3 first:pt-1">
+                        <Link className="group block" href={`/posts/${item.slug}`}>
                           <span className="block truncate text-sm font-medium text-ink transition-colors group-hover:text-bamboo">
                             {item.title}
                           </span>
@@ -336,32 +479,94 @@ export default async function HomePage() {
             </section>
           ) : null}
 
-          {/* 组织概况 */}
-          {pages.length > 0 ? (
-            <section className="rounded-2xl border border-ink/10 bg-white/70 p-5 sm:p-6">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <h2 className="society-heading text-xl">{preset.terms.shortName}概况</h2>
-                <span className="text-xs text-ink/45">
-                  了解{preset.terms.shortName}的宗旨、章程与组织架构
-                </span>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-2.5">
-                {pages.map((item) => (
+          {/* 会员作品 */}
+          {works.length > 0 ? (
+            <section>
+              <SectionHeading title="会员作品" english="MEMBER WORKS" href="/works" />
+              <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {works.map((work) => (
                   <Link
-                    key={item.slug}
-                    href={`/pages/${item.slug}`}
-                    className="inline-flex items-center gap-2 rounded-full border border-ink/15 px-4 py-2 text-sm text-ink/80 transition-colors hover:border-bamboo/40 hover:bg-bamboo/5 hover:text-bamboo"
+                    key={work.id}
+                    href={`/works/${work.id}`}
+                    className="group overflow-hidden rounded-xl border border-ink/10 bg-white/70 transition-colors hover:border-bamboo/40"
                   >
-                    <span className="h-1.5 w-1.5 rounded-full bg-bamboo" />
-                    {item.title}
+                    {work.coverKey ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={`/uploads/${work.coverKey}`}
+                        alt={work.title}
+                        loading="lazy"
+                        decoding="async"
+                        className="h-44 w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-44 items-center justify-center bg-paper/70 font-serif-cn text-2xl text-bamboo/35">
+                        {work.title.slice(0, 4)}
+                      </div>
+                    )}
+                    <div className="p-4">
+                      <span className="inline-flex rounded-sm bg-bamboo/10 px-1.5 py-0.5 text-[10px] font-medium text-bamboo">
+                        {workTypeLabels[work.workType] ?? work.workType}
+                      </span>
+                      <p className="mt-2 truncate font-serif-cn text-lg font-bold text-ink transition-colors group-hover:text-bamboo">
+                        {work.title}
+                      </p>
+                      <p className="mt-1 text-xs text-ink/50">
+                        {work.authorName ?? "会员"} · {formatDate(work.publishedAt)}
+                      </p>
+                    </div>
                   </Link>
                 ))}
               </div>
             </section>
           ) : null}
 
+          {/* 组织概况 */}
+          {pages.length > 0 ? (
+            <section>
+              <SectionHeading title={preset.terms.profileTitle} english="ABOUT US" href="/pages" />
+              <div className="mt-6 grid gap-6 lg:grid-cols-[1.05fr_1fr]">
+                <div className="rounded-xl border border-ink/10 bg-white/70 p-6">
+                  <p className="font-serif-cn text-lg font-semibold tracking-wide text-ink">
+                    {site.slogan}
+                  </p>
+                  {site.description ? (
+                    <p className="mt-3 text-sm leading-relaxed text-ink/65">{site.description}</p>
+                  ) : null}
+                  <Link
+                    className="mt-5 inline-flex items-center gap-1.5 text-sm font-medium text-bamboo hover:underline"
+                    href="/pages"
+                  >
+                    了解{preset.terms.shortName}概况 →
+                  </Link>
+                </div>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {pages.slice(0, 4).map((item, index) => (
+                    <Link
+                      key={item.slug}
+                      href={`/pages/${item.slug}`}
+                      className="group flex items-center justify-between gap-3 rounded-xl border border-ink/10 bg-white/70 px-4 py-4 transition-colors hover:border-bamboo/40 hover:bg-bamboo/5"
+                    >
+                      <span>
+                        <span className="block text-[11px] font-medium tracking-[0.2em] text-bamboo/70">
+                          {String(index + 1).padStart(2, "0")}
+                        </span>
+                        <span className="mt-1 block font-medium text-ink group-hover:text-bamboo">
+                          {item.title}
+                        </span>
+                      </span>
+                      <span aria-hidden className="text-bamboo/50">
+                        →
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </section>
+          ) : null}
+
           {/* 入会引导 */}
-          <section className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-bamboo px-6 py-7 text-paper sm:flex-row sm:items-center sm:px-8">
+          <section className="flex flex-col items-start justify-between gap-4 rounded-xl bg-bamboo px-6 py-7 text-paper sm:flex-row sm:items-center sm:px-8">
             <div>
               <h2 className="font-serif-cn text-xl font-bold tracking-wide">
                 欢迎加入{site.name}
@@ -372,7 +577,7 @@ export default async function HomePage() {
             </div>
             <Link
               href="/member/apply"
-              className="inline-flex h-11 shrink-0 items-center rounded-full bg-paper px-6 text-sm font-semibold text-bamboo transition-colors hover:bg-white"
+              className="inline-flex h-11 shrink-0 items-center rounded-md bg-paper px-6 text-sm font-semibold text-bamboo transition-colors hover:bg-white"
             >
               立即申请入会
             </Link>

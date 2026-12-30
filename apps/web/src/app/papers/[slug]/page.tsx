@@ -18,8 +18,12 @@ import {
 
 import { PaperSubmitForm } from "@/components/papers/paper-submit-form";
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
+import { JsonLd } from "@/components/seo/json-ld";
 import { getDb } from "@/lib/db";
+import { breadcrumbJsonLd, webPageJsonLd } from "@/lib/seo/json-ld";
+import { absoluteUrl, buildPageMetadata, siteBaseUrl } from "@/lib/seo/metadata";
 import { getSessionUser } from "@/lib/session";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -46,10 +50,18 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const rows = await getDb().select().from(callForPapers).where(eq(callForPapers.slug, slug));
+  const [rows, site] = await Promise.all([
+    getDb().select().from(callForPapers).where(eq(callForPapers.slug, slug)),
+    getSiteConfig(),
+  ]);
   const call = rows[0];
-  if (!call || call.status === "draft") return { title: "征文投稿 · 青简" };
-  return { title: `${call.title} · 征文投稿`, description: call.summary ?? undefined };
+  if (!call || call.status === "draft") return { title: `征文投稿 · ${site.name}` };
+  return buildPageMetadata({
+    site,
+    title: `${call.title} · 征文投稿 · ${site.name}`,
+    description: call.summary ?? `${site.name}征文：${call.title}`,
+    path: `/papers/${call.slug}`,
+  });
 }
 
 export default async function PaperCallDetailPage({
@@ -62,9 +74,28 @@ export default async function PaperCallDetailPage({
   const { slug } = await params;
   const { submitted } = await searchParams;
   const db = getDb();
-  const rows = await db.select().from(callForPapers).where(eq(callForPapers.slug, slug));
+  const [rows, site] = await Promise.all([
+    db.select().from(callForPapers).where(eq(callForPapers.slug, slug)),
+    getSiteConfig(),
+  ]);
   const call = rows[0];
   if (!call || call.status === "draft") notFound();
+  const base = siteBaseUrl();
+  const callUrl = absoluteUrl(`/papers/${call.slug}`, base);
+  const jsonLd = [
+    webPageJsonLd({
+      name: call.title,
+      description: call.summary,
+      url: callUrl,
+      siteName: site.name,
+      siteUrl: base,
+    }),
+    breadcrumbJsonLd([
+      { name: "首页", url: `${base}/` },
+      { name: "征文投稿", url: `${base}/papers` },
+      { name: call.title, url: callUrl },
+    ]),
+  ];
 
   const user = await getSessionUser();
   let submission: typeof paperSubmission.$inferSelect | undefined;
@@ -95,6 +126,7 @@ export default async function PaperCallDetailPage({
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
+      <JsonLd data={jsonLd} />
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:px-8">
         <p className="text-sm">
           <Link className="text-bamboo hover:underline" href="/papers">

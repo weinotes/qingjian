@@ -5,30 +5,49 @@
 
 import Link from "next/link";
 
-import { getOrgPreset } from "@qingjian/core";
+import { asc, category, eq, getOrgPreset } from "@qingjian/core";
 import { BrandMark } from "@qingjian/ui";
 
 import { PortalNav, type PortalNavItem } from "@/components/portal-nav";
+import { getDb } from "@/lib/db";
 import { getDirectorySettings, getSiteConfig } from "@/lib/site";
 
 export async function PortalHeader() {
-  const site = await getSiteConfig();
+  const [site, categories] = await Promise.all([
+    getSiteConfig(),
+    getDb()
+      .select({ id: category.id, name: category.name, slug: category.slug })
+      .from(category)
+      .where(eq(category.isVisible, true))
+      .orderBy(asc(category.sortOrder), asc(category.name))
+      .limit(10),
+  ]);
   const preset = getOrgPreset(site.type);
+  const categoryItems: PortalNavItem[] =
+    categories.length > 0
+      ? categories.map((item) => ({ href: `/categories/${item.slug}`, label: item.name }))
+      : [{ href: "/posts", label: "文章公告" }];
   const items: PortalNavItem[] = [
     { href: "/", label: "首页" },
-    { href: "/posts", label: "文章公告" },
+    { href: "/pages", label: preset.terms.profileTitle },
+    ...categoryItems,
+    { href: "/works", label: "会员作品" },
+    { href: "/activities", label: preset.terms.activityTitle },
     { href: "/papers", label: "征文投稿" },
     { href: "/elections", label: "换届选举" },
-    { href: "/activities", label: preset.terms.activityTitle },
-    { href: "/member", label: "会员中心" },
+    { href: "/member", label: "会员服务" },
   ];
 
   return (
-    <header className="border-b-2 border-bamboo/80 bg-paper">
+    <header className="border-b border-ink/10 bg-white">
       {/* 顶部工具条 */}
       <div className="bg-ink text-paper/70">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-5 py-2 text-xs sm:px-8">
-          <span className="hidden tracking-wide sm:inline">欢迎访问{site.name}官方网站</span>
+          <span className="hidden items-center gap-3 tracking-wide sm:inline-flex">
+            <span>欢迎访问{site.name}官方网站</span>
+            {site.phone ? <span className="text-paper/45">电话：{site.phone}</span> : null}
+            {site.email ? <span className="text-paper/45">邮箱：{site.email}</span> : null}
+          </span>
           <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
             <Link className="transition-colors hover:text-paper" href="/search">
               站内搜索
@@ -46,13 +65,13 @@ export async function PortalHeader() {
         </div>
       </div>
 
-      {/* 标识区：徽标 + 中英文名称 + 标语 */}
-      <div className="border-b border-ink/10">
+      {/* 标识区：徽标 + 中英文名称 + 标语/联系方式 */}
+      <div className="border-b border-ink/10 bg-white">
         <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
           <Link href="/" className="flex items-center gap-3.5">
-            <BrandMark size={52} />
+            <BrandMark size={56} />
             <span className="leading-tight">
-              <span className="block font-serif-cn text-2xl font-bold tracking-wide sm:text-[28px]">
+              <span className="block font-serif-cn text-2xl font-bold tracking-wide sm:text-[30px]">
                 {site.name}
               </span>
               {site.englishName ? (
@@ -73,23 +92,29 @@ export async function PortalHeader() {
         </div>
       </div>
 
-      {/* 宫墙红主导航 */}
-      <div className="bg-bamboo text-paper">
-        <div className="mx-auto flex w-full max-w-6xl flex-wrap items-center justify-between gap-x-4 px-5 sm:px-8">
-          <PortalNav items={items} />
-          <form action="/search" className="hidden items-center gap-1.5 py-2 lg:flex">
-            <input
-              name="q"
-              placeholder="搜索文章、公告、活动…"
-              aria-label="站内搜索"
-              className="h-8 w-48 rounded-full border border-paper/25 bg-white/10 px-3.5 text-xs text-paper outline-none placeholder:text-paper/55 focus:border-paper/60 focus:bg-white/15"
-            />
-            <button
-              type="submit"
-              className="h-8 rounded-full border border-paper/30 px-3.5 text-xs font-medium text-paper transition-colors hover:bg-white/10"
-            >
-              搜索
-            </button>
+      {/* 主导航（浅色官方风格） + 搜索 */}
+      <div className="bg-white">
+        <div className="mx-auto flex w-full max-w-6xl min-w-0 items-center justify-between gap-4 overflow-hidden px-5 sm:px-8">
+          <PortalNav items={items} variant="light" />
+          <form action="/search" className="hidden shrink-0 items-center gap-2 py-2 lg:flex">
+            <div className="flex h-9 items-center rounded-full border border-ink/15 bg-paper/60 pl-3.5 pr-1 focus-within:border-bamboo/60">
+              <input
+                name="q"
+                placeholder="搜索文章、公告、活动…"
+                aria-label="站内搜索"
+                className="h-8 w-44 bg-transparent text-xs text-ink outline-none placeholder:text-ink/40"
+              />
+              <button
+                type="submit"
+                aria-label="搜索"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-bamboo transition-colors hover:bg-bamboo/10"
+              >
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-4 w-4" aria-hidden="true">
+                  <circle cx="9" cy="9" r="5.5" />
+                  <path d="M13.5 13.5 17 17" strokeLinecap="round" />
+                </svg>
+              </button>
+            </div>
           </form>
         </div>
       </div>
@@ -132,8 +157,18 @@ export async function PortalFooter() {
               </Link>
             </li>
             <li>
+              <Link className="transition-colors hover:text-paper" href="/pages">
+                {preset.terms.profileTitle}
+              </Link>
+            </li>
+            <li>
               <Link className="transition-colors hover:text-paper" href="/posts">
                 文章公告
+              </Link>
+            </li>
+            <li>
+              <Link className="transition-colors hover:text-paper" href="/works">
+                会员作品
               </Link>
             </li>
             <li>
@@ -161,6 +196,11 @@ export async function PortalFooter() {
             <li>
               <Link className="transition-colors hover:text-paper" href="/member">
                 会员中心
+              </Link>
+            </li>
+            <li>
+              <Link className="transition-colors hover:text-paper" href="/member/apply">
+                入会申请
               </Link>
             </li>
           </ul>

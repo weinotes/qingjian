@@ -24,8 +24,12 @@ import {
 
 import { ElectionBallotForm } from "@/components/elections/ballot-form";
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
+import { JsonLd } from "@/components/seo/json-ld";
 import { getDb } from "@/lib/db";
+import { breadcrumbJsonLd, webPageJsonLd } from "@/lib/seo/json-ld";
+import { absoluteUrl, buildPageMetadata, siteBaseUrl } from "@/lib/seo/metadata";
 import { getSessionUser } from "@/lib/session";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
@@ -49,10 +53,18 @@ export async function generateMetadata({
   params: Promise<{ slug: string }>;
 }): Promise<Metadata> {
   const { slug } = await params;
-  const rows = await getDb().select().from(election).where(eq(election.slug, slug));
+  const [rows, site] = await Promise.all([
+    getDb().select().from(election).where(eq(election.slug, slug)),
+    getSiteConfig(),
+  ]);
   const round = rows[0];
-  if (!round || round.status === "draft") return { title: "换届选举 · 青简" };
-  return { title: `${round.title} · 换届选举` };
+  if (!round || round.status === "draft") return { title: `换届选举 · ${site.name}` };
+  return buildPageMetadata({
+    site,
+    title: `${round.title} · 换届选举 · ${site.name}`,
+    description: round.description ? round.description.slice(0, 160) : `${site.name}换届选举：${round.title}`,
+    path: `/elections/${round.slug}`,
+  });
 }
 
 export default async function ElectionDetailPage({
@@ -65,9 +77,28 @@ export default async function ElectionDetailPage({
   const { slug } = await params;
   const { voted } = await searchParams;
   const db = getDb();
-  const rows = await db.select().from(election).where(eq(election.slug, slug));
+  const [rows, site] = await Promise.all([
+    db.select().from(election).where(eq(election.slug, slug)),
+    getSiteConfig(),
+  ]);
   const round = rows[0];
   if (!round || round.status === "draft") notFound();
+  const base = siteBaseUrl();
+  const roundUrl = absoluteUrl(`/elections/${round.slug}`, base);
+  const jsonLd = [
+    webPageJsonLd({
+      name: round.title,
+      description: round.description ? round.description.slice(0, 200) : null,
+      url: roundUrl,
+      siteName: site.name,
+      siteUrl: base,
+    }),
+    breadcrumbJsonLd([
+      { name: "首页", url: `${base}/` },
+      { name: "换届选举", url: `${base}/elections` },
+      { name: round.title, url: roundUrl },
+    ]),
+  ];
 
   const candidates = await db
     .select()
@@ -112,6 +143,7 @@ export default async function ElectionDetailPage({
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
+      <JsonLd data={jsonLd} />
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:px-8">
         <p className="text-sm">
           <Link className="text-bamboo hover:underline" href="/elections">

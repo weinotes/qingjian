@@ -5,7 +5,17 @@
 
 import { randomUUID } from "node:crypto";
 
-import { and, desc, eq, inArray, sql, updateJob } from "@qingjian/core";
+import {
+  and,
+  desc,
+  eq,
+  inArray,
+  isUpdatePolicy,
+  setting,
+  sql,
+  updateJob,
+  type UpdatePolicy,
+} from "@qingjian/core";
 
 import { getDb } from "@/lib/db";
 import { APP_VERSION } from "@/lib/version";
@@ -109,4 +119,24 @@ export async function cancelUpdateJob(jobId: string): Promise<boolean> {
     .where(and(eq(updateJob.id, jobId), eq(updateJob.status, "pending")))
     .returning({ id: updateJob.id });
   return rows.length > 0;
+}
+
+export async function getUpdatePolicy(): Promise<UpdatePolicy> {
+  const rows = await getDb()
+    .select({ value: setting.value })
+    .from(setting)
+    .where(eq(setting.key, "update.policy"));
+  const policy = (rows[0]?.value as { policy?: string } | undefined)?.policy;
+  return isUpdatePolicy(policy) ? policy : "manual";
+}
+
+export async function saveUpdatePolicy(policy: UpdatePolicy, updatedBy: string): Promise<void> {
+  const now = new Date();
+  await getDb()
+    .insert(setting)
+    .values({ key: "update.policy", value: { policy }, updatedBy, updatedAt: now })
+    .onConflictDoUpdate({
+      target: setting.key,
+      set: { value: { policy }, updatedBy, updatedAt: now },
+    });
 }

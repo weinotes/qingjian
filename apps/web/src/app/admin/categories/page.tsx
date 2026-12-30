@@ -8,6 +8,7 @@ import Link from "next/link";
 
 import { asc } from "@qingjian/core";
 
+import { ConfirmSubmitButton } from "@/components/confirm-submit-button";
 import { deleteCategoryAction } from "@/lib/admin/content-actions";
 import { getDb } from "@/lib/db";
 import { requireAdmin } from "@/lib/session";
@@ -78,12 +79,12 @@ export default async function AdminCategoriesPage() {
                 </Link>
                 <form action={deleteCategoryAction}>
                   <input type="hidden" name="id" value={row.id} />
-                  <button
-                    type="submit"
+                  <ConfirmSubmitButton
+                    message={`确认删除栏目「${row.name}」？该栏目下的文章不会被删除，但会变为未分类；此操作不可恢复。`}
                     className="rounded-full border border-cinnabar/30 px-3 py-1.5 text-xs font-medium text-cinnabar hover:bg-cinnabar/10"
                   >
                     删除
-                  </button>
+                  </ConfirmSubmitButton>
                 </form>
               </div>
             </li>

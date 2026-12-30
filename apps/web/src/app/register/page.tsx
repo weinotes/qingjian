@@ -16,6 +16,7 @@ import RegisterForm from "./register-form";
 
 export const metadata: Metadata = {
   title: `注册会员账号 · ${brand.fullName}`,
+  robots: { index: false, follow: false },
 };
 
 export default async function RegisterPage() {

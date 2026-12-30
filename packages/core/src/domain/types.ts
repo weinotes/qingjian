@@ -109,3 +109,9 @@ export type PaperRecommendation = (typeof PAPER_RECOMMENDATIONS)[number];
 
 export const ELECTION_STATUSES = ["draft", "voting", "closed"] as const;
 export type ElectionStatus = (typeof ELECTION_STATUSES)[number];
+
+export const MEMBER_WORK_TYPES = ["poetry", "calligraphy", "painting", "other"] as const;
+export type MemberWorkType = (typeof MEMBER_WORK_TYPES)[number];
+
+export const MEMBER_WORK_STATUSES = ["pending", "published", "rejected"] as const;
+export type MemberWorkStatus = (typeof MEMBER_WORK_STATUSES)[number];

@@ -9,10 +9,11 @@ import {
   cancelUpdateRequestAction,
   refreshUpdateCheckAction,
   requestUpdateAction,
+  saveUpdatePolicyAction,
 } from "@/lib/admin/update-actions";
 import { requireAdmin } from "@/lib/session";
 import { checkForUpdates } from "@/lib/update/check";
-import { getActiveUpdateJob, listRecentUpdateJobs } from "@/lib/update/jobs";
+import { getActiveUpdateJob, getUpdatePolicy, listRecentUpdateJobs } from "@/lib/update/jobs";
 import { APP_VERSION, SCHEMA_VERSION } from "@/lib/version";
 
 export const dynamic = "force-dynamic";
@@ -51,14 +52,20 @@ function jobBadgeClass(status: string): string {
 export default async function AdminUpdatesPage({
   searchParams,
 }: {
-  searchParams: Promise<{ requested?: string; cancelled?: string; error?: string }>;
+  searchParams: Promise<{
+    requested?: string;
+    cancelled?: string;
+    policy_saved?: string;
+    error?: string;
+  }>;
 }) {
   await requireAdmin("settings.manage");
-  const { requested, cancelled, error } = await searchParams;
-  const [result, activeJob, jobs] = await Promise.all([
+  const { requested, cancelled, policy_saved, error } = await searchParams;
+  const [result, activeJob, jobs, policy] = await Promise.all([
     checkForUpdates(),
     getActiveUpdateJob(),
     listRecentUpdateJobs(5),
+    getUpdatePolicy(),
   ]);
 
   const badgeClass =
@@ -85,6 +92,11 @@ export default async function AdminUpdatesPage({
       {cancelled === "1" ? (
         <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo" role="status">
           更新请求已取消。
+        </p>
+      ) : null}
+      {policy_saved === "1" ? (
+        <p className="mt-4 rounded-xl bg-bamboo/10 px-4 py-2.5 text-sm text-bamboo" role="status">
+          自动更新策略已保存。
         </p>
       ) : null}
       {error ? (
@@ -149,6 +161,35 @@ export default async function AdminUpdatesPage({
           >
             重新检查更新
           </button>
+        </form>
+
+        <form action={saveUpdatePolicyAction} className="mt-5 space-y-3 border-t border-ink/10 pt-5">
+          <div>
+            <label className="block text-sm font-medium text-ink/80" htmlFor="update-policy">
+              自动更新策略
+            </label>
+            <select
+              id="update-policy"
+              name="policy"
+              defaultValue={policy}
+              className="mt-1.5 h-11 w-full max-w-md rounded-xl border border-ink/15 bg-white px-3.5 text-sm outline-none focus:border-bamboo"
+            >
+              <option value="manual">仅手动：仅管理员登记更新请求</option>
+              <option value="patch">自动补丁：每小时检查发布源，自动为补丁版本登记更新请求</option>
+              <option value="off">关闭自动：不检查也不自动登记（仍可手动检查与登记）</option>
+            </select>
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="submit"
+              className="inline-flex h-9 items-center rounded-full bg-ink px-4 text-xs font-semibold text-paper hover:bg-ink/90"
+            >
+              保存策略
+            </button>
+            <p className="text-xs leading-relaxed text-ink/55">
+              「自动补丁」由 worker 的 updates.check 队列（每小时第 15 分）执行：发布源存在同主次版本的更高补丁版本时自动登记一条更新请求，随后仍需宿主机更新代理执行升级。
+            </p>
+          </div>
         </form>
       </section>
 

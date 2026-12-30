@@ -29,6 +29,8 @@ import type {
   ApplicationStatus,
   InvoiceStatus,
   MemberStatus,
+  MemberWorkStatus,
+  MemberWorkType,
   NotificationType,
   OrderPurpose,
   OrderStatus,
@@ -490,6 +492,59 @@ export const page = pgTable(
     updatedAt: updatedAt(),
   },
   (t) => [check("page_status_check", sql`${t.status} in ('draft','published')`)],
+);
+
+// --- Promotional banners --------------------------------------------------------
+
+export const banner = pgTable(
+  "banner",
+  {
+    id: text("id").primaryKey(),
+    title: text("title").notNull(),
+    subtitle: text("subtitle"),
+    imageMediaId: text("image_media_id").references(() => media.id, { onDelete: "set null" }),
+    linkUrl: text("link_url"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("banner_active_sort_idx").on(t.isActive, t.sortOrder)],
+);
+
+// --- Member works (poetry / calligraphy / painting) -----------------------------
+
+export const memberWork = pgTable(
+  "member_work",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    memberId: text("member_id").references(() => member.id, { onDelete: "set null" }),
+    authorName: text("author_name"),
+    title: text("title").notNull(),
+    workType: text("work_type").$type<MemberWorkType>().notNull().default("poetry"),
+    content: text("content").notNull().default(""),
+    coverMediaId: text("cover_media_id").references(() => media.id, { onDelete: "set null" }),
+    status: text("status").$type<MemberWorkStatus>().notNull().default("pending"),
+    reviewNote: text("review_note"),
+    reviewerId: text("reviewer_id").references(() => user.id, { onDelete: "set null" }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true, mode: "date" }),
+    publishedAt: timestamp("published_at", { withTimezone: true, mode: "date" }),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [
+    index("member_work_user_idx").on(t.userId),
+    index("member_work_status_published_idx").on(t.status, t.publishedAt),
+    check(
+      "member_work_type_check",
+      sql`${t.workType} in ('poetry','calligraphy','painting','other')`,
+    ),
+    check("member_work_status_check", sql`${t.status} in ('pending','published','rejected')`),
+  ],
 );
 
 // --- Settings & audit -----------------------------------------------------------

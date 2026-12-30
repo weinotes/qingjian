@@ -21,13 +21,21 @@ import {
 
 import { PortalFooter, PortalHeader } from "@/components/portal-chrome";
 import { getDb } from "@/lib/db";
+import { buildPageMetadata } from "@/lib/seo/metadata";
+import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "站内搜索 · 青简",
-  description: "搜索文章、公告、单页、活动与征文。",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const site = await getSiteConfig();
+  return buildPageMetadata({
+    site,
+    title: `站内搜索 · ${site.name}`,
+    description: `搜索${site.name}的文章、公告、单页、活动与征文。`,
+    path: "/search",
+    robots: { index: false, follow: true },
+  });
+}
 
 function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, "\\$&");

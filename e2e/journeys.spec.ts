@@ -34,6 +34,11 @@ test("admin publishes a post and visitors can read it", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "E2E 测试公告" })).toBeVisible();
   await expect(page.getByText("这是端到端测试内容。")).toBeVisible();
 
+  await page.goto("/admin/banners");
+  await expect(page.getByRole("heading", { name: "首页横幅宣传图" })).toBeVisible();
+  await page.goto("/admin/works");
+  await expect(page.getByRole("heading", { name: "会员作品", exact: true })).toBeVisible();
+
   await page.goto("/admin");
   await page.getByRole("button", { name: "退出登录" }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -74,7 +79,6 @@ test("visitor registers, applies, admin approves and an admission order is creat
   await expect(applicationItem).toBeVisible();
   await applicationItem.getByRole("button", { name: "通过申请", exact: true }).click();
   await expect(adminPage).toHaveURL(/\/admin\/members\/applications/);
-  await adminContext.close();
 
   await page.goto("/member");
   await expect(page.getByText("待缴会费")).toBeVisible();
@@ -87,4 +91,30 @@ test("visitor registers, applies, admin approves and an admission order is creat
   await expect(page).toHaveURL(/\/member\/orders\/[^/]+$/);
   await expect(page.getByText("一键复制收款信息")).toBeVisible();
   await expect(page.getByRole("button", { name: "复制订单号" })).toBeVisible();
+
+  // member submits a work, admin approves it, public works page shows it
+  const workTitle = `E2E 作品-${Date.now()}`;
+  await page.goto("/member/works");
+  await page.locator("#work-title").fill(workTitle);
+  await page.locator("#work-type").selectOption("poetry");
+  await page.locator("#work-content").fill("七律·咏E2E\n春风又绿江南岸");
+  await page.getByRole("button", { name: /提交作品/ }).click();
+  await expect(page).toHaveURL(/\/member\/works\?submitted=1$/);
+  await expect(page.getByText("作品已提交，等待秘书处审核。")).toBeVisible();
+
+  await adminPage.goto("/admin/works");
+  const workItem = adminPage.locator("li", { hasText: workTitle }).first();
+  await expect(workItem).toBeVisible();
+  await workItem.getByRole("button", { name: "审核通过并发布" }).click();
+  await expect(adminPage).toHaveURL(/\/admin\/works/);
+  await adminContext.close();
+
+  await page.goto("/works");
+  await expect(page.getByRole("heading", { level: 1, name: "会员作品" })).toBeVisible();
+  const workLink = page.locator('a[href^="/works/"]', { hasText: workTitle }).first();
+  await expect(workLink).toBeVisible();
+  await workLink.click();
+  await expect(page).toHaveURL(/\/works\/[^/]+$/);
+  await expect(page.getByRole("heading", { level: 1, name: workTitle })).toBeVisible();
+  await expect(page.getByText("春风又绿江南岸")).toBeVisible();
 });

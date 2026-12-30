@@ -120,6 +120,13 @@
       "when": 1798615146336,
       "tag": "0016_swift_mephistopheles",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798617737408,
+      "tag": "0017_quick_annihilus",
+      "breakpoints": true
     }
   ]
 }

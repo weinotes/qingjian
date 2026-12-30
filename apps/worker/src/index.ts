@@ -4,6 +4,8 @@
  */
 
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 
 import { PgBoss } from "pg-boss";
 
@@ -26,6 +28,8 @@ import {
   gte,
   inArray,
   isNotNull,
+  isPatchUpgrade,
+  isUpdatePolicy,
   lt,
   lte,
   member,
@@ -45,6 +49,7 @@ import {
   selectActivitiesStartingOn,
   setting,
   sql,
+  updateJob,
   user,
   type ReconcileChannelState,
   type SQL,
@@ -86,6 +91,11 @@ const QUEUES = [
     name: "activities.finish",
     cron: "*/30 * * * *",
     description: "Mark published activities past end_at as finished",
+  },
+  {
+    name: "updates.check",
+    cron: "15 * * * *",
+    description: "Enqueue patch update requests when the configured policy allows",
   },
 ] as const satisfies readonly QueueDefinition[];
 
@@ -753,6 +763,77 @@ async function main() {
         )
         .returning({ id: activity.id });
       return { finishedActivities: rows.length };
+    },
+    "updates.check": async () => {
+      try {
+        if ((process.env.UPDATE_CHECK_DISABLED ?? "").trim().toLowerCase() === "true") {
+          return { skipped: "disabled" };
+        }
+        const policyRows = await db
+          .select({ value: setting.value })
+          .from(setting)
+          .where(eq(setting.key, "update.policy"));
+        const policyValue = (policyRows[0]?.value as { policy?: string } | undefined)?.policy;
+        const policy = isUpdatePolicy(policyValue) ? policyValue : "manual";
+        if (policy !== "patch") return { policy, skipped: true };
+
+        let currentVersion = process.env.APP_VERSION?.trim() ?? "";
+        if (!currentVersion) {
+          try {
+            const packagePath = fileURLToPath(new URL("../../web/package.json", import.meta.url));
+            const pkg = JSON.parse(readFileSync(packagePath, "utf8")) as { version?: string };
+            currentVersion = pkg.version?.trim() ?? "";
+          } catch {
+            currentVersion = "";
+          }
+        }
+        if (!currentVersion) return { policy, skipped: "version_unknown" };
+
+        const feedUrl =
+          process.env.UPDATE_CHECK_URL?.trim() ||
+          "https://api.github.com/repos/weinotes/qingjian/releases/latest";
+        const response = await fetch(feedUrl, {
+          headers: {
+            accept: "application/vnd.github+json",
+            "user-agent": `qingjian-worker/${currentVersion}`,
+          },
+          signal: AbortSignal.timeout(8000),
+        });
+        if (!response.ok) return { policy, skipped: `http_${response.status}` };
+        const payload = (await response.json()) as { tag_name?: unknown; draft?: unknown };
+        if (payload.draft === true || typeof payload.tag_name !== "string") {
+          return { policy, skipped: "invalid_release" };
+        }
+        const latestVersion = payload.tag_name.replace(/^v/i, "");
+        if (!isPatchUpgrade(latestVersion, currentVersion)) {
+          return { policy, currentVersion, latestVersion, skipped: "not_patch" };
+        }
+
+        const outcome = await db.transaction(async (tx) => {
+          await tx.execute(
+            sql`select pg_advisory_xact_lock(hashtext('update_job:request')::bigint)`,
+          );
+          const active = await tx
+            .select({ id: updateJob.id })
+            .from(updateJob)
+            .where(inArray(updateJob.status, ["pending", "running"]));
+          if (active[0]) return { action: "already_active", jobId: active[0].id };
+          const jobId = randomUUID();
+          await tx.insert(updateJob).values({
+            id: jobId,
+            requestedBy: null,
+            targetVersion: latestVersion,
+            status: "pending",
+          });
+          return { action: "requested", jobId };
+        });
+        return { policy, currentVersion, latestVersion, ...outcome };
+      } catch (error) {
+        console.error(
+          JSON.stringify({ event: "updates_check_failed", message: String(error) }),
+        );
+        return { error: error instanceof Error ? error.message : "updates check failed" };
+      }
     },
   };
 

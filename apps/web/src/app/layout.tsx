@@ -9,7 +9,10 @@ import type { CSSProperties, ReactNode } from "react";
 import { getOrgPreset, getThemePreset } from "@qingjian/core";
 
 import { PwaInstallPrompt } from "@/components/pwa-install-prompt";
+import { JsonLd } from "@/components/seo/json-ld";
 import { ServiceWorkerRegister } from "@/components/sw-register";
+import { organizationJsonLd, websiteJsonLd } from "@/lib/seo/json-ld";
+import { absoluteUrl, buildSiteMetadata, siteBaseUrl } from "@/lib/seo/metadata";
 import { getSeoSettings, getSiteConfig, getThemeSettings } from "@/lib/site";
 
 import "./globals.css";
@@ -19,16 +22,14 @@ export const dynamic = "force-dynamic";
 export async function generateMetadata(): Promise<Metadata> {
   const [site, seo] = await Promise.all([getSiteConfig(), getSeoSettings()]);
   return {
-    title: seo.title,
-    description: seo.description,
+    ...buildSiteMetadata(site, seo),
     applicationName: site.name,
     manifest: "/manifest.webmanifest",
     alternates: {
       types: {
-        "application/rss+xml": "/feed.xml",
+        "application/rss+xml": `${siteBaseUrl()}/feed.xml`,
       },
     },
-    keywords: seo.keywords,
     icons: {
       icon: [
         { url: "/favicon.svg", type: "image/svg+xml" },
@@ -41,11 +42,6 @@ export async function generateMetadata(): Promise<Metadata> {
       capable: true,
       title: site.name,
       statusBarStyle: "default",
-    },
-    openGraph: {
-      title: seo.title,
-      description: seo.description,
-      type: "website",
     },
   };
 }
@@ -60,6 +56,18 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   const [site, theme] = await Promise.all([getSiteConfig(), getThemeSettings()]);
   const preset = getOrgPreset(site.type);
   const themePreset = getThemePreset(theme.preset);
+  const base = siteBaseUrl();
+  const jsonLdSite = {
+    name: site.name,
+    englishName: site.englishName,
+    slogan: site.slogan,
+    description: site.description,
+    email: site.email,
+    phone: site.phone,
+    address: site.address,
+    url: base,
+    logoUrl: absoluteUrl("/icons/icon-512.png", base),
+  };
   const accentStyle = {
     "--color-bamboo": preset.accent,
     "--color-paper": themePreset.paper,
@@ -76,6 +84,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         {theme.customCss ? (
           <style dangerouslySetInnerHTML={{ __html: theme.customCss }} />
         ) : null}
+        <JsonLd data={[organizationJsonLd(jsonLdSite), websiteJsonLd(jsonLdSite)]} />
         {children}
         <ServiceWorkerRegister />
         <PwaInstallPrompt />

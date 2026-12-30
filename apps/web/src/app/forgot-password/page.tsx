@@ -16,6 +16,7 @@ import ForgotPasswordForm from "./forgot-password-form";
 
 export const metadata: Metadata = {
   title: `忘记密码 · ${brand.fullName}`,
+  robots: { index: false, follow: false },
 };
 
 export default async function ForgotPasswordPage() {

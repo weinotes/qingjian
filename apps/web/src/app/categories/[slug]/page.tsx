@@ -7,10 +7,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
-import { and, asc, category, desc, eq, post } from "@qingjian/core";
+import { and, category, desc, eq, post } from "@qingjian/core";
 
 import { PortalFooter, PortalHeader, formatDate } from "@/components/portal-chrome";
+import { JsonLd } from "@/components/seo/json-ld";
 import { getDb } from "@/lib/db";
+import { breadcrumbJsonLd, webPageJsonLd } from "@/lib/seo/json-ld";
+import { absoluteUrl, buildPageMetadata, siteBaseUrl } from "@/lib/seo/metadata";
 import { getSiteConfig } from "@/lib/site";
 
 export const dynamic = "force-dynamic";
@@ -31,16 +34,33 @@ export async function generateMetadata({
   const { slug } = await params;
   const [cat, site] = await Promise.all([getCategory(slug), getSiteConfig()]);
   if (!cat) return { title: `未找到栏目 · ${site.name}` };
-  return {
+  return buildPageMetadata({
+    site,
     title: `${cat.name} · ${site.name}`,
-    description: cat.description ?? undefined,
-  };
+    description: cat.description ?? `${site.name}栏目：${cat.name}`,
+    path: `/categories/${cat.slug}`,
+  });
 }
 
 export default async function CategoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const cat = await getCategory(slug);
+  const [cat, site] = await Promise.all([getCategory(slug), getSiteConfig()]);
   if (!cat) notFound();
+  const base = siteBaseUrl();
+  const categoryUrl = absoluteUrl(`/categories/${cat.slug}`, base);
+  const jsonLd = [
+    webPageJsonLd({
+      name: cat.name,
+      description: cat.description,
+      url: categoryUrl,
+      siteName: site.name,
+      siteUrl: base,
+    }),
+    breadcrumbJsonLd([
+      { name: "首页", url: `${base}/` },
+      { name: cat.name, url: categoryUrl },
+    ]),
+  ];
 
   const rows = await getDb()
     .select({
@@ -58,11 +78,12 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
         eq(post.visibility, "public"),
       ),
     )
-    .orderBy(desc(post.isPinned), asc(post.title));
+    .orderBy(desc(post.isPinned), desc(post.publishedAt));
 
   return (
     <div className="flex min-h-dvh flex-col bg-paper">
       <PortalHeader />
+      <JsonLd data={jsonLd} />
       <main className="mx-auto w-full max-w-4xl flex-1 px-5 py-10 sm:px-8">
         <p className="text-xs font-medium tracking-wide text-bamboo">栏目</p>
         <h1 className="mt-1 font-serif-cn text-3xl font-bold">{cat.name}</h1>
